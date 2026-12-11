@@ -410,6 +410,42 @@ class Logros extends Seeder
                 'meta' => null,
                 'codigo' => 'miniboss_mimico'
             ],
+            [
+                'nombre' => 'Fin de la Plaga',
+                'descripcion' => 'Derrota al jefe `Rey Lich`.',
+                'nombre_en' => 'End of the Plague',
+                'descripcion_en' => 'Defeat the boss `Lich King`.',
+                'icono' => '/storage/logros/Oro.webp',
+                'meta' => null,
+                'codigo' => 'boss_rey_lich'
+            ],
+            [
+                'nombre' => 'Fin del Vampirismo',
+                'descripcion' => 'Derrota al jefe `Drácula`.',
+                'nombre_en' => 'End of Vampirism',
+                'descripcion_en' => 'Defeat the boss `Dracula`.',
+                'icono' => '/storage/logros/Oro.webp',
+                'meta' => null,
+                'codigo' => 'boss_dracula'
+            ],
+            [
+                'nombre' => 'Descomposición final',
+                'descripcion' => 'Derrota al jefe `Zombie putrefacto`.',
+                'nombre_en' => 'Final Decay',
+                'descripcion_en' => 'Defeat the boss `Putrid Zombie`.',
+                'icono' => '/storage/logros/Oro.webp',
+                'meta' => null,
+                'codigo' => 'boss_zombie_putrefacto'
+            ],
+            [
+                'nombre' => 'Estofado de conejo',
+                'descripcion' => 'Derrota al jefe `Rey conejo asesino`.',
+                'nombre_en' => 'Rabbit Stew',
+                'descripcion_en' => 'Defeat the boss `Mad Rabbit King`.',
+                'icono' => '/storage/logros/Oro.webp',
+                'meta' => null,
+                'codigo' => 'victoria_rey_conejo'
+            ],
         ];
 
         foreach ($logrosData as $data) {

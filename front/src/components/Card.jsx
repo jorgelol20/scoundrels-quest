@@ -39,6 +39,38 @@ const Card = forwardRef(({ cardInfo, x, y, onDragEnd, onClick, isDraggable = tru
                     easing: Konva.Easings.EaseInOut,
                 });
             }
+        },
+        /**
+         * Rectángulo en píxeles de viewport para el foco del tutorial guiado.
+         * Tiene en cuenta la escala del Stage y el posible escalado CSS del
+         * canvas. Devuelve `null` si el nodo aún no está montado.
+         */
+        getScreenRect: () => {
+            const node = groupRef.current;
+            const stage = node?.getStage();
+            const container = stage?.container();
+            if (!node || !stage || !container) return null;
+
+            const box = container.getBoundingClientRect();
+            const stageWidth = stage.width() || 1;
+            const stageHeight = stage.height() || 1;
+            const contentWidth = container.clientWidth || box.width;
+            const contentHeight = container.clientHeight || box.height;
+            const cssScaleX = contentWidth / stageWidth;
+            const cssScaleY = contentHeight / stageHeight;
+            const offsetX = box.left + (container.clientLeft || 0);
+            const offsetY = box.top + (container.clientTop || 0);
+            const scaleX = stage.scaleX() || 1;
+            const scaleY = stage.scaleY() || 1;
+            const pos = node.getAbsolutePosition();
+            const margin = 4;
+
+            return {
+                x: offsetX + pos.x * cssScaleX - margin * scaleX * cssScaleX,
+                y: offsetY + pos.y * cssScaleY - margin * scaleY * cssScaleY,
+                width: (120 + margin * 2) * scaleX * cssScaleX,
+                height: (150 + margin * 2) * scaleY * cssScaleY,
+            };
         }
     }));
 

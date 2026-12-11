@@ -15,6 +15,11 @@ import api from "../api/api.js";
 
 export const settingsContext = createContext();
 
+/** Claves de localStorage del tutorial en partida (spec 006/007). */
+export const TIPS_ENABLED_STORAGE_KEY = 'sq_tips_enabled';
+export const TIPS_SEEN_STORAGE_KEY = 'sq_tips_seen';
+export const GUIDED_OPENING_DONE_KEY = 'sq_guided_opening_done';
+
 const SettingsProvider = ({ children }) => {
     const location = useLocation();
     const { user } = useUser();
@@ -28,6 +33,38 @@ const SettingsProvider = ({ children }) => {
     // Estados ajustes avanzados
     const [showFPS, setShowFPS] = useState(false);
     const [showLogs, setShowLogs] = useState(false);
+
+    // Tutorial en partida (spec 006): consejos activables y marcas vistas.
+    const [tipsEnabled, setTipsEnabled] = useState(() => {
+        if (typeof localStorage === 'undefined') return true;
+        const saved = localStorage.getItem(TIPS_ENABLED_STORAGE_KEY);
+        return saved === null ? true : saved === 'true';
+    });
+    const [seenTips, setSeenTips] = useState(() => {
+        if (typeof localStorage === 'undefined') return [];
+        try {
+            const saved = JSON.parse(localStorage.getItem(TIPS_SEEN_STORAGE_KEY) ?? '[]');
+            return Array.isArray(saved) ? saved : [];
+        } catch {
+            return [];
+        }
+    });
+
+    // Apertura guiada (spec 007): pendiente hasta que el jugador la completa.
+    // Compatibilidad: si ya había consejos vistos antes de esta feature, no se
+    // fuerza la apertura; el jugador puede activarla con "Reiniciar tutorial".
+    const [guidedOpeningPending, setGuidedOpeningPending] = useState(() => {
+        if (typeof localStorage === 'undefined') return true;
+        const done = localStorage.getItem(GUIDED_OPENING_DONE_KEY);
+        if (done === 'true') return false;
+        if (done === 'false') return true;
+        try {
+            const seen = JSON.parse(localStorage.getItem(TIPS_SEEN_STORAGE_KEY) ?? '[]');
+            return !(Array.isArray(seen) && seen.length > 0);
+        } catch {
+            return true;
+        }
+    });
 
     // Estado del banner
     const [bannerImage, setBannerImage] = useState();
@@ -184,6 +221,68 @@ const SettingsProvider = ({ children }) => {
         setShowLogs(show);
     };
 
+    /**
+     * Activa o desactiva los avisos en partida y lo persiste.
+     *
+     * @param {boolean} enabled
+     */
+    const changeTipsEnabled = (enabled) => {
+        const next = Boolean(enabled);
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(TIPS_ENABLED_STORAGE_KEY, String(next));
+        }
+        setTipsEnabled(next);
+    };
+
+    /**
+     * Marca un aviso como visto para no repetirlo.
+     *
+     * @param {string} id
+     */
+    const markTipSeen = (id) => {
+        if (!id) return;
+        setSeenTips((prev) => {
+            if (prev.includes(id)) return prev;
+            const next = [...prev, id];
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem(TIPS_SEEN_STORAGE_KEY, JSON.stringify(next));
+            }
+            return next;
+        });
+    };
+
+    /**
+     * ¿Ya se mostró este aviso?
+     *
+     * @param {string} id
+     * @returns {boolean}
+     */
+    const isTipSeen = (id) => seenTips.includes(id);
+
+    /** Reinicia el tutorial: vuelve a mostrar todos los avisos. */
+    const resetTips = () => {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.removeItem(TIPS_SEEN_STORAGE_KEY);
+            localStorage.setItem(GUIDED_OPENING_DONE_KEY, 'false');
+            localStorage.setItem(TIPS_ENABLED_STORAGE_KEY, 'true');
+        }
+        setSeenTips([]);
+        setTipsEnabled(true);
+        setGuidedOpeningPending(true);
+    };
+
+    /**
+     * Marca la apertura guiada como completada. Los consejos genéricos que ya
+     * cubre la apertura no se repiten después.
+     */
+    const completeGuidedOpening = () => {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(GUIDED_OPENING_DONE_KEY, 'true');
+        }
+        setGuidedOpeningPending(false);
+        ['hand', 'weapon', 'enemy', 'heal'].forEach((id) => markTipSeen(id));
+    };
+
     useEffect(() => {
         if (user == null || user.banner == null) {
             setBannerImage(DefaultBanner)
@@ -275,6 +374,14 @@ const SettingsProvider = ({ children }) => {
         musicMuted,
         showFPS,
         showLogs,
+        tipsEnabled,
+        seenTips,
+        changeTipsEnabled,
+        markTipSeen,
+        isTipSeen,
+        resetTips,
+        guidedOpeningPending,
+        completeGuidedOpening,
         bannerImage,
         locale,
         changeLocale,

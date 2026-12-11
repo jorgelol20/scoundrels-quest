@@ -60,9 +60,10 @@
 }
 
 .footer-toggle:hover,
-.footer-toggle:focus {
+.footer-toggle:focus-visible {
     color: var(--main-orange);
-    outline: none;
+    outline: 2px solid var(--main-orange);
+    outline-offset: 2px;
 }
 
 .toggle-icon {
@@ -93,6 +94,29 @@
 .footer-nav a:hover,
 .footer-nav a.active {
     color: var(--main-orange);
+}
+
+.footer-settings {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    /* Resetea el botón global (ancho/alto/fondo) para que solo se vea el icono. */
+    width: auto;
+    height: auto;
+    padding: 0.2rem;
+    background: none;
+    border: none;
+    color: #f5e1da;
+    cursor: pointer;
+    transition: color 200ms ease;
+}
+
+.footer-settings:hover,
+.footer-settings:focus-visible {
+    background: none !important;
+    color: var(--main-orange);
+    outline: none;
 }
 
 /* Separadores entre enlaces */

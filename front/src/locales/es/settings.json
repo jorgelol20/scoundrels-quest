@@ -5,9 +5,17 @@
   "showLogs": "Mostrar Logs en partida",
   "back": "Volver",
   "language": "Idioma",
+  "languageEs": "Español",
+  "languageEn": "Inglés",
   "languageHelp": "Se aplica al instante y se guarda en este navegador.",
   "theme": "Tema",
   "themeAuto": "Automático",
   "themeHalloween": "Halloween",
-  "themeDefault": "Normal"
+  "themeDefault": "Normal",
+  "title": "Ajustes",
+  "close": "Cerrar",
+  "tutorial": "Tutorial",
+  "tipsEnabled": "Mostrar consejos en partida",
+  "resetTutorial": "Reiniciar tutorial",
+  "tutorialHelp": "Al reiniciar, la próxima partida nueva empezará con una apertura guiada."
 }

@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useContext, useEffect, useRef, useState, ViewTransition } from "react";
+import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, ViewTransition } from "react";
 // 1. Librerías externas (React, React Router, Lodash, etc.)
 import { useNavigate } from "react-router-dom";
 import shuffle from 'lodash/shuffle';
@@ -8,6 +8,7 @@ import useImage from "use-image";
 import { matchContext } from "../../context/MatchProvider.jsx";
 import { settingsContext } from "../../context/SettingsProvider.jsx";
 import { useUser } from "../../hooks/useUser.js";
+import { useBosses } from "../../hooks/useBosses.js";
 import { bugReportContext } from "../../context/BugReportProvider.jsx";
 import { uid } from "../../game/utils.js";
 import { applyCardEffectToState, resolveSealExpiry } from "../../game/cardEffects.js";
@@ -19,6 +20,7 @@ import {
     prependToDeck,
     insertAndShuffle,
 } from "../../game/cards.js";
+import { clusterEnemiesForStrongWeapon, planRoomDraw } from "../../game/deal.js";
 import {
     calcCombatDamage,
     calcGoldReward,
@@ -32,6 +34,28 @@ import {
     planMinibossDefeat,
     countChamanPower,
 } from "../../game/minibosses.js";
+import { fmtNum } from "../../i18n/format.js";
+import {
+    isBossDefeated,
+    isBossRound,
+    initBossEncounter,
+    applyBossDamage,
+    resolveBossEncounterCombat,
+    applyBossCounterattack,
+    applyLichPlague,
+    applyDraculaVampirism,
+    applyZombieCorrosion,
+    resolveBossEnd,
+    resolveBossDefeatRounds,
+    resolveRoundTenVictory,
+    planBossGold,
+    resolveBossBaseDamage,
+    resolveBossMinHp,
+    selectBossForRound,
+    isCarrotCrazeBoss,
+    BOSS_ACHIEVEMENTS,
+    BOSS_DEFAULTS,
+} from "../../game/bosses.js";
 import {
     applyPassiveToState,
     warriorScare,
@@ -55,6 +79,9 @@ import {
     PORTRAIT_WEAPON_ZONE,
 } from "../../game/layout.js";
 import { useScheduledTimeouts } from "../../hooks/game/useScheduledTimeouts.js";
+import { useAdminMatch } from "../../hooks/game/useAdminMatch.js";
+import { isAdminMatchEnabled, isAdminMatchShortcut } from "../../game/adminDev.js";
+import { resolveAdminExitSave } from "../../game/adminSave.js";
 import { usePlayerState } from "../../hooks/game/usePlayerState.js";
 import {
     useBoardState,
@@ -71,8 +98,30 @@ import SelectModifier from "../game-components/SelectModifier.jsx";
 import Loading from "../Loading.jsx";
 import GameShop from "../game-components/GameShop.jsx";
 import GameHud from "../game-components/GameHud.jsx";
+import BossZone from "../game-components/BossZone.jsx";
+/**
+ * Panel admin solo-dev en chunk perezoso (CL-6): el `import()` solo se
+ * ejecuta al montarse en dev, así que en build el navegador nunca
+ * solicita ese código. Ambas exportaciones comparten el mismo chunk.
+ */
+const AdminMatchPanel = lazy(() => import("../game-components/AdminMatchPanel.jsx").then((m) => ({ default: m.default })));
+const AdminMatchBadge = lazy(() => import("../game-components/AdminMatchPanel.jsx").then((m) => ({ default: m.AdminMatchBadge })));
 import GameOverMenu from "../game-components/GameOverMenu.jsx";
 import GameBoard from "../game-components/GameBoard.jsx";
+import GameTips from "../game-components/GameTips.jsx";
+import GuidedSpotlight from "../game-components/GuidedSpotlight.jsx";
+import GameSettingsModal from "../settings/GameSettingsModal.jsx";
+import { pickGameTip } from "../../game/tips.js";
+import {
+    GUIDED_STEPS,
+    advanceGuidedStep,
+    buildGuidedOpeningDeck,
+    guidedStepTip,
+    guidedTargetCard,
+    isGuidedCardAllowed,
+    isGuidedFreeStep,
+    nextGuidedStepAfterHand,
+} from "../../game/guidedOpening.js";
 
 // 4. Estilos CSS
 import './GamePage.css';
@@ -123,10 +172,11 @@ const GamePageInner = () => {
     // =====================================================
 
     const navigate = useNavigate();
-    const { t } = useTranslation('game');
-    const { startButtonSound, startPlayCardSound, startPlaceCardSound, showLogs } = useContext(settingsContext)
-    const { matchDeck, character, activeModifiers: modifiers, setNewDeck, setNewMatchDeck, setNewCharacter, startNewGame, addCardToMatchDeck, gameLoading, baseDeck, getWeapon, getHealItem, getRandomMiniboss, getHairball, endGame, updateActualGame, saveLossOnUnload, setActiveModifiers, setGameLoading, addEnemysToMatchDeck, addEnemyToMatchDeck, handleNewAchievement, deleteCardFromMatchDeck, getCustomSlime, trackMissionEvent, resetMissions } = useContext(matchContext);
+    const { t, i18n } = useTranslation('game');
+    const { startButtonSound, startPlayCardSound, startPlaceCardSound, showLogs, tipsEnabled, seenTips, markTipSeen, isTipSeen, guidedOpeningPending, completeGuidedOpening } = useContext(settingsContext)
+    const { matchDeck, character, activeModifiers: modifiers, cards, availableModifiers, availableCharacters, setNewDeck, setNewMatchDeck, setNewCharacter, startNewGame, addCardToMatchDeck, gameLoading, baseDeck, getWeapon, getHealItem, getRandomMiniboss, drawBossCode, getHairball, endGame, updateActualGame, saveLossOnUnload, setActiveModifiers, setGameLoading, addEnemysToMatchDeck, addEnemyToMatchDeck, rollEnemyEffect, handleNewAchievement, deleteCardFromMatchDeck, getCustomSlime, trackMissionEvent, resetMissions } = useContext(matchContext);
     const { user, isLoading } = useUser();
+    const { bosses: bossCatalog } = useBosses();
     const { openBugReport } = useContext(bugReportContext);
 
     // Imagen por defecto
@@ -158,7 +208,7 @@ const GamePageInner = () => {
     const { timeRef, formatedTimeRef, start: startTimer, stop: stopTimer, reset: resetTimer } = useTimer(t('game:hud.timeLabel'));
     // Persistencia (Fase 2: front/src/hooks/game/useGamePersistence.js).
     // Funciones estables: seguras en effects con deps [].
-    const { resetSaveFlag, hasActiveGame, hasCharacter, saveExit, saveAuto, saveManual } = useGamePersistence({
+    const { resetSaveFlag, wasSaved, hasActiveGame, hasCharacter, saveExit, saveAuto, saveManual } = useGamePersistence({
         user,
         character,
         gameWin,
@@ -170,6 +220,9 @@ const GamePageInner = () => {
 
     // Modal
     const [isModalOpen, setIsModalOpen] = useState(false);
+    // Spec 003 T7/RF-8: destino pendiente cuando la salida con modo admin
+    // abre el modal de elección (victoria/derrota) en vez de guardar directa.
+    const pendingExitRef = useRef(null);
 
     // Vida y oro (Fase 4: usePlayerState). healedRef es flag de ronda (flujo).
     const healedRef = useRef(null);
@@ -193,6 +246,39 @@ const GamePageInner = () => {
     const [canBeClicked, setCanBeClicked] = useState(true);
     const [overDungeonZone, setOverDungeonZone] = useState(false);
     const [tooltip, setTooltip] = useState(null);
+    // Tutorial en partida y ajustes superpuestos (spec 006/007).
+    const [activeTip, setActiveTip] = useState(null);
+    const [settingsOpen, setSettingsOpen] = useState(false);
+    const tipContextRef = useRef('');
+    // Apertura guiada: paso actual y bloqueo de acciones (spec 007).
+    const [guidedStep, setGuidedStep] = useState(null);
+    const [guidedOpeningActive, setGuidedOpeningActive] = useState(false);
+    const [guidedSpotlight, setGuidedSpotlight] = useState(null);
+    const guidedStepRef = useRef(null);
+    const guidedActiveRef = useRef(false);
+    const guidedOpeningAppliedRef = useRef(false);
+    const roomRef = useRef([]);
+    const dungeonRef = useRef([]);
+
+    const setGuidedStepValue = useCallback((next) => {
+        guidedStepRef.current = next;
+        setGuidedStep(next);
+    }, []);
+
+    const setGuidedActiveValue = useCallback((active) => {
+        guidedActiveRef.current = active;
+        setGuidedOpeningActive(active);
+    }, []);
+
+    /**
+     * Evita deadlocks: si la carta exigida por el paso ya no está en la mano
+     * (huida, efecto, fallback), no se bloquean las acciones.
+     */
+    const canAdvanceGuidedStep = () => {
+        const step = guidedStepRef.current;
+        if (!step || isGuidedFreeStep(step)) return true;
+        return [...roomRef.current, ...dungeonRef.current].some((card) => isGuidedCardAllowed(step, card));
+    };
 
     // Layout del tablero (game/layout.js). Se inicializa con la ventana
     // y se corrige al medir el contenedor real (ResizeObserver).
@@ -240,6 +326,8 @@ const GamePageInner = () => {
     const [isSpectre, setIsSpectre] = useState(false);
     // Toque espectral: manos futuras restantes tras aplicar a la activa (2).
     const spectreHandsLeft = useRef(0);
+    // Reparto adaptativo (spec 006): enemigos seguidos dibujados sin arma.
+    const enemyStreakRef = useRef(0);
     const [isAlchemist, setIsAlchemist] = useState(false);
     const [isGuardian, setIsGuardian] = useState(false);
     // Posición defensiva: claves de la mano activa protegidas con -50%.
@@ -325,9 +413,42 @@ const GamePageInner = () => {
     const sealedFromAvailableRef = useRef(true);
 
     // Minibosses
-    const [minibossActive, setMinibossActive] = useState(false);
-    const [minibossCard, setMinibossCard] = useState(undefined);
+    const [minibossActive, setMinibossActive] = useState(false);    const [minibossCard, setMinibossCard] = useState(undefined);
     const [lastCardBoss, setLastCardBoss] = useState(undefined);
+    // Boss (spec 001 T1): entidad independiente, sin palo ni filas Carta.
+    // Zona separada con barra propia; vida RF-2 pendiente (placeholder 0+0).
+    // RF-1 (documentado, bloqueado en spec): el encuentro NO sustituye aún al
+    // selector de modificadores, ni a addEnemys/tienda/composición del mazo de
+    // la ronda normal; `bossActive` NO crea Cartas (el Boss nunca es fila
+    // Carta/mano). TODO: sustitución completa pendiente de [NECESITA ACLARACIÓN].
+    const [bossCodigo, setBossCodigo] = useState(BOSS_DEFAULTS.bossCodigo);
+    const [bossHp, setBossHp] = useState(BOSS_DEFAULTS.bossHp);
+    const [bossMaxHp, setBossMaxHp] = useState(BOSS_DEFAULTS.bossMaxHp);
+    const [bossActive, setBossActive] = useState(BOSS_DEFAULTS.bossActive);
+    // Spec 004 T4 (RF-2): el oro del Boss se paga UNA sola vez por
+    // encuentro (idempotente ante re-resolución). Espejo del flag puro
+    // `bossGoldPaid` de `planBossGold`; se reinicia con cada encuentro.
+    const [bossGoldPaid, setBossGoldPaid] = useState(BOSS_DEFAULTS.bossGoldPaid);
+    // Spec 005 RF05/RF06: `sed_zanahorias` solo está activo durante el
+    // encuentro del Rey conejo asesino. Es un flag de solo lectura para las
+    // puras y para los guards del adaptador.
+    const carrotCrazeActive = bossActive && isCarrotCrazeBoss(bossCodigo);
+    // Contador mínimo de manos del encuentro (spec 001 T5/RF-8, rev. vuelta 1;
+    // T11/RF-6: cadencia del contraataque cada 3 manos): las cadencias "cada
+    // 5 manos" (efectos) y "cada 3 manos" (contraataque) lo inyectan las
+    // puras vía `extra.handsPlayed`.
+    // Vive en el adaptador (ref, sin reescribir GamePage): +1 por jugada válida
+    // durante `bossActive` y +1 por huida (`scape`, incluida la de Lich);
+    // se reinicia con el encuentro. No es balance.
+    const bossHandsPlayed = useRef(0);
+    // Drácula: festín pendiente (cada 5 manos devora un enemigo de la mano;
+    // si no hay enemigo, espera hasta que haya uno sin resetear cadencia).
+    const draculaFeastPending = useRef(false);
+    // T10 (spec 001 RF-10): marca que el próximo guardado automático es una
+    // derrota por Boss (ronda fija 10 en `POST /partidas`). Se arma en el
+    // efecto de derrota con encuentro activo y la consume el guardado al
+    // apagarse el timer; no toca el `rounds` visible ni el resto de flujos.
+    const bossDefeatSaveRef = useRef(false);
     const isPillageQueenActive = useRef(false);
     const isGuantesActive = useRef(false);
 
@@ -404,6 +525,8 @@ const GamePageInner = () => {
     const passiveAppliedRef = useRef(false);
     const souleaterStolen = useRef(0);
     useEffect(() => { matchDeckRef.current = matchDeck; }, [matchDeck]);
+    useEffect(() => { roomRef.current = room; }, [room]);
+    useEffect(() => { dungeonRef.current = dungeon; }, [dungeon]);
 
     // =====================================================
     // FUNCIONES AUXILIARES — solo Capa 1 / contexto
@@ -411,21 +534,28 @@ const GamePageInner = () => {
 
         const handleCloseModal = useCallback(() => {
             setIsModalOpen(false);
+            pendingExitRef.current = null;
             window.history.pushState(null, null, window.location.pathname);
         }, []);
 
-        const handleConfirmAction = useCallback(() => {
+        const handleConfirmAction = useCallback((victoryChoice = false) => {
             setIsModalOpen(false);
 
-            // El modal indica que la partida contará como derrota → se envía false.
+            // Spec 003 T7/RF-8: con modo admin la salida respeta la elección
+            // (victoria/derrota) vía capa 1; sin admin sigue derrota.
+            const resolved = resolveAdminExitSave(
+                { adminManipulated: adminMatch.adminManipulated },
+                { victory: victoryChoice },
+            );
             saveExit({
                 time: timeRef.current,
                 gold: totalEarnedGold.current,
                 healed: healedLife.current,
-                victory: false,
+                victory: resolved.handled ? resolved.events[0].victory : false,
                 reason: 'modal',
             });
-            navigate('/');
+            navigate(pendingExitRef.current ?? '/');
+            pendingExitRef.current = null;
         }, [navigate, saveExit]);
 
         // =====================================================
@@ -553,6 +683,14 @@ const GamePageInner = () => {
         const scape = () => {
             if (!canScape.current) return;
 
+            // Spec 007: durante los pasos forzados de la apertura no se puede
+            // huir; en los pasos libres sí.
+            if (guidedActiveRef.current && guidedStepRef.current && canAdvanceGuidedStep() && !isGuidedFreeStep(guidedStepRef.current)) {
+                const tip = guidedStepTip(guidedStepRef.current);
+                if (tip) setActiveTip(tip);
+                return;
+            }
+
             // Telaraña de la Araña gigante: bloquea la huida sin consumir intentos
             // (no se toca canScape ni actualScapes).
             if (webTurns.current > 0) {
@@ -604,6 +742,28 @@ const GamePageInner = () => {
 
             if (character?.habilidad_personaje?.codigo === 'guerrero' && !canScape.current) {
                 setAvailableAbility(false);
+            }
+
+            // T11 Boss (spec 001 RF-6): huir cuenta como una mano del
+            // encuentro (`bossHandsPlayed++`, incluida la huida con
+            // penalización de Lich). Plaga del Rey Lich al huir (la
+            // recuperación tarda una mano más, spec.md RF-8.1): no existe
+            // temporizador de recuperación que retrasar, así que el evento
+            // `bossLichFleePenalty` se consume con log (anzuelo completo a
+            // este nivel; qué significa "recuperación" sigue
+            // [NECESITA ACLARACIÓN] en RF-8).
+            if (bossActive) {
+                bossHandsPlayed.current += 1;
+                const lichFlee = applyLichPlague(
+                    { bossCodigo, bossHp, bossMaxHp, bossActive },
+                    { codigo: bossCodigo },
+                    { flee: true },
+                );
+                lichFlee.events.forEach((bossEvent) => {
+                    if (bossEvent?.type === 'bossLichFleePenalty') {
+                        logsRef.current.push(`${logsRef.current.length + 1} - ${t('game:logs.bossLichFlee', { amount: bossEvent.extraRecoveryHands })}`);
+                    }
+                });
             }
         };
 
@@ -660,7 +820,8 @@ const GamePageInner = () => {
 
         const applyThorny = () => {
             damageAnimation(3, true);
-            setHealth(prev => Math.max(0, prev - 3))
+            // T5 spec 003 (RF-5): con daño desactivado la vida no baja.
+            setHealth(prev => (adminMatch.adminNoDamage ? prev : Math.max(0, prev - 3)))
             logsRef.current.push((logsRef.current.length + 1) + " - " + t('game:logs.thorns'))
         }
 
@@ -766,7 +927,40 @@ const GamePageInner = () => {
             // Extraer cartas de la mazmorra identificadas por su clave
             // (filtrar por clave es robusto frente a reordenaciones del mazo).
             const actualToDraw = Math.min(cardsNeeded, dungeon.length);
-            let newCards = dungeon.slice(-actualToDraw).reverse();
+            // Reparto adaptativo (spec 006): la lógica pura decide si sube una
+            // curación (vida baja) o un arma (racha sin arma). Solo intercambia
+            // posiciones; el resto del mazo se mantiene.
+            const drawPlan = planRoomDraw({
+                dungeon,
+                room,
+                needed: actualToDraw,
+                health,
+                maxHealth,
+                weapon,
+                enemyStreak: enemyStreakRef.current,
+                healBlocked: antiheal.current || carrotCrazeActive,
+            });
+            let newCards = drawPlan.cards;
+            enemyStreakRef.current = drawPlan.enemyStreak;
+
+            // Spec 007: al repartir una mano nueva, avanza la apertura guiada.
+            if (guidedActiveRef.current) {
+                let nextGuided = nextGuidedStepAfterHand(guidedStepRef.current);
+                // Si el arma actual ya es igual o mejor que el Diamante 7, no
+                // se fuerza el cambio (evita degradar un arma de modificador).
+                if (nextGuided === GUIDED_STEPS.EQUIP_7 && Number(weapon?.valor) >= 7) {
+                    nextGuided = GUIDED_STEPS.ATTACK_6;
+                }
+                if (nextGuided !== guidedStepRef.current) {
+                    setGuidedStepValue(nextGuided);
+                    if (nextGuided === GUIDED_STEPS.DONE) {
+                        setGuidedActiveValue(false);
+                        setActiveTip(null);
+                        setGuidedSpotlight(null);
+                        completeGuidedOpening();
+                    }
+                }
+            }
 
             // Toque espectral: las 2 manos tras activar entran debilitadas -3
             // (solo Pica/Trebol; minibosses exentos; suelo 0).
@@ -914,7 +1108,7 @@ const GamePageInner = () => {
                 sealTurns.current -= 1;
             }
 
-        }, [room, dungeon, maxHealth, health, gold, isGambler, isVampire, isSpectre, minibossCard, lastCardBoss, getChamanPower, startPlaceCardSound, damageAnimation, healAnimation]);
+        }, [room, dungeon, maxHealth, health, weapon, gold, isGambler, isVampire, isSpectre, minibossCard, lastCardBoss, getChamanPower, startPlaceCardSound, damageAnimation, healAnimation, carrotCrazeActive, completeGuidedOpening, setGuidedStepValue, setGuidedActiveValue]);
 
         const applyCharacterPassive = useCallback((char) => {
             // passiveAppliedRef evita reaplicar la pasiva (doble apply al volver
@@ -1054,6 +1248,123 @@ const GamePageInner = () => {
             return true;
         }
 
+        // T6 spec 003: gating solo-dev del panel (RF-9, CL-6). Fuera de
+        // dev `adminEnabled` es false y el panel ni se monta ni responde
+        // a F2/Ctrl+Shift+D. Las opciones llegan ya mapeadas para que la
+        // vista sea tonta; los valores colocados los resuelve la capa 1
+        // desde sus catálogos (RNF-2, sin rebalanceo).
+        const adminEnabled = isAdminMatchEnabled(import.meta.env);
+        const [adminOpen, setAdminOpen] = useState(false);
+        const adminLabelOf = (item) => String(item?.nombre ?? item?.codigo ?? item?.id ?? "");
+        const adminCardOptions = (cards ?? []).map((card) => ({ value: card?.id, label: `${card.palo} ${card.valor}` }));
+        const adminModifierOptions = (availableModifiers ?? []).map((modifier) => ({ value: modifier?.id, label: adminLabelOf(modifier) }));
+        const adminCharacterOptions = (availableCharacters ?? []).map((entry) => ({ value: entry?.id, label: adminLabelOf(entry) }));
+        const adminBossOptions = (bossCatalog ?? []).map((boss) => ({ value: boss?.codigo, label: adminLabelOf(boss) }));
+
+        // T5 spec 003: adaptador fino del modo admin (solo-dev; el panel
+        // llega en T6). Snapshot -> capa 1 (`game/adminMatch.js`) ->
+        // setters existentes -> events. Sin acciones no hay cambios
+        // (flag apagado por defecto); sin timers propios (los logs
+        // diferidos usan `scheduleTimeout`, el mecanismo vigente).
+        const adminMatch = useAdminMatch({
+            enabled: adminEnabled,
+            getSnapshot: () => ({
+                rounds, room, dungeon, health, maxHealth, gold,
+                character, activeModifiers: modifiers,
+                bossCodigo, bossHp, bossMaxHp, bossActive,
+                availableAbility, shopAvailable,
+                isWarrior, isWizard, isGambler, isVampire,
+                isSpectre, isAlchemist, isGuardian,
+                blacksmithDmg, maxHealthSteal, tameDamage,
+                maxScapes, actualScapes: actualScapes.current,
+            }),
+            setters: {
+                setRounds, setRoom, setDungeon, setHealth, setGold,
+                setCharacter: setNewCharacter, setActiveModifiers,
+                setAvailableAbility,
+                setBossCodigo, setBossHp, setBossMaxHp, setBossActive,
+                setShopAvailable,
+                setMaxHealth, setMaxScapes,
+                setIsWarrior, setIsWizard, setIsGambler, setIsVampire,
+                setIsSpectre, setIsAlchemist, setIsGuardian,
+                setBlacksmithDmg, setMaxHealthSteal, setTameDamage,
+            },
+            catalogs: {
+                enemyCatalog: cards,
+                cardCatalog: cards,
+                modifierCatalog: availableModifiers,
+                characterCatalog: availableCharacters,
+                bossCatalog: bossCatalog ?? [],
+            },
+            helpers: {
+                shuffleCatalog: (list) => shuffle([...(list ?? [])]),
+                uidFn: uid,
+                resolveEnemyEffect: (index, base, round) => (
+                    typeof rollEnemyEffect === "function"
+                        ? rollEnemyEffect(round)
+                        : { especial: false, efectos: null }
+                ),
+                scheduleTimeout,
+                pushLog: (entry) => {
+                    logsRef.current.push(`${logsRef.current.length + 1} - ${t(entry.key, entry.params)}`);
+                },
+                resetBossHandsPlayed: () => { bossHandsPlayed.current = 0; },
+                // Spec 004 T4 (RF-2/RF-5): un Boss invocado desde admin es
+                // un encuentro nuevo: reinicia el flag de oro pagado para
+                // que el oro se pague una sola vez también aquí.
+                onBossStarted: () => { setBossGoldPaid(BOSS_DEFAULTS.bossGoldPaid); },
+                onRoundSet: (event) => {
+                    // RF-1: simula un cambio de ronda real. La mano ya la
+                    // vacía la pura (`room: []`, sin ir a descartes); aquí
+                    // se resetea el futuro a `baseDeck` (valores originales
+                    // intactos) + acumulado r=2..N con el valor referencial
+                    // de cada ronda, se rebaraja el dungeon desde ese mazo
+                    // nuevo y se limpian descartes, como `startNewRound`.
+                    const fullDeck = [...baseDeck, ...(event?.pendingEnemies ?? [])];
+                    setNewMatchDeck(fullDeck);
+                    shuffleDeck(fullDeck);
+                    setDiscardPile([]);
+                },
+                onPatch: (key, value) => {
+                    // Mecánica vigente del miniboss (mismo patrón que
+                    // `handleMiniboss` de arriba).
+                    if (key === 'spiderPartsLeft') { spiderPartsLeft.current = value; }
+                    if (key === 'pillageQueenActive' && value) { isPillageQueenActive.current = true; }
+                    if (key === 'guantesActive' && value) { isGuantesActive.current = true; }
+                    if (key === 'chamanActive' && value) { isChamanActive.current = true; }
+                    if (key === 'chamanTurns') { chamanTurns.current = value; }
+                    if (key === 'actualScapes') { actualScapes.current = value; }
+                },
+                onDisguise: (disguise) => {
+                    if (disguise && !mimicDisguiseRef.current) {
+                        mimicDisguiseRef.current = disguise;
+                    }
+                },
+                spawnExtra: () => ({
+                    chamanPower: getChamanPower(),
+                    mimicDisguise: mimicDisguiseRef.current,
+                    mimicRoll: mimicDisguiseRef.current ? undefined : 2 + Math.floor(Math.random() * 9),
+                    mimicSuit: HeartIcon,
+                }),
+            },
+        });
+
+        // T6 spec 003: atajo F2 / Ctrl+Shift+D solo-dev (RF-9). El
+        // listener solo existe en dev; fuera de dev no responde (CL-6).
+        useEffect(() => {
+            if (!adminEnabled) {
+                return undefined;
+            }
+            const onKeyDown = (event) => {
+                if (isAdminMatchShortcut(event)) {
+                    event.preventDefault();
+                    setAdminOpen((prev) => !prev);
+                }
+            };
+            window.addEventListener("keydown", onKeyDown);
+            return () => window.removeEventListener("keydown", onKeyDown);
+        }, [adminEnabled]);
+
 
         const handleMinibossPillageQueen = () => {
             if (weapon) {
@@ -1079,6 +1390,9 @@ const GamePageInner = () => {
         }
 
         const restartFunction = (resetCharacter = false) => {
+            // Spec 003 T6/RF-9: reiniciar limpia badge, flag sin-daño y panel.
+            adminMatch.resetAdmin();
+            setAdminOpen(false);
             setBoughtCards(new Map());
             setIsRestarting(true);
             setRounds(0);
@@ -1113,6 +1427,18 @@ const GamePageInner = () => {
             // Reiniciar minibosses
             handleCleanMinibosses()
             mimicDisguiseRef.current = null;
+
+            // Reiniciar Boss (spec 001 T6): la zona separada no deja estado
+            // del encuentro anterior (el Boss nunca es fila Carta/mano).
+            // Spec 004 T4 (RF-2): también se reinicia el flag de oro pagado.
+            setBossCodigo(BOSS_DEFAULTS.bossCodigo);
+            setBossHp(BOSS_DEFAULTS.bossHp);
+            setBossMaxHp(BOSS_DEFAULTS.bossMaxHp);
+            setBossActive(BOSS_DEFAULTS.bossActive);
+            setBossGoldPaid(BOSS_DEFAULTS.bossGoldPaid);
+            bossHandsPlayed.current = 0;
+            draculaFeastPending.current = false;
+            bossDefeatSaveRef.current = false;
 
 
             // Reiniciar modificadores
@@ -1158,12 +1484,20 @@ const GamePageInner = () => {
             healedRef.current = false;
             tacticalChangeUsed.current = false;
             antihealTurns.current = 0;
+            enemyStreakRef.current = 0;
             clearScheduledTimeouts();
             setIsTaming(false);
             setTameDamage(0);
             setMaxHealthSteal(3);
             setSelectModifier(false);
             setTooltip(null);
+            setActiveTip(null);
+            setSettingsOpen(false);
+            tipContextRef.current = '';
+            setGuidedStepValue(null);
+            setGuidedActiveValue(false);
+            setGuidedSpotlight(null);
+            guidedOpeningAppliedRef.current = false;
             setCanBeClicked(true);
             setOverDungeonZone(false);
 
@@ -1232,7 +1566,32 @@ const GamePageInner = () => {
                 }
 
                 // Actualización de mazos y descartes
-                shuffleDeck([...newEnemies, ...matchDeck]);
+                // Spec 006: la racha de enemigos no cruza de ronda y, con un
+                // arma fuerte y vida sana, los enemigos se agrupan al inicio
+                // del próximo reparto (sin cambiar la composición del mazo).
+                enemyStreakRef.current = 0;
+                let roundDeck = clusterEnemiesForStrongWeapon(
+                    buildShuffledDeck([...newEnemies, ...matchDeck], uid, shuffle),
+                    weapon,
+                    health,
+                    maxHealth,
+                );
+
+                // Spec 007: apertura guiada en la primera partida (o tras
+                // reiniciar el tutorial). Solo si los consejos están activos
+                // y las 7 cartas existen en el mazo.
+                if (rounds === 0 && guidedOpeningPending && tipsEnabled && !guidedOpeningAppliedRef.current) {
+                    const guided = buildGuidedOpeningDeck(roundDeck);
+                    if (guided.applied) {
+                        roundDeck = guided.deck;
+                        guidedOpeningAppliedRef.current = true;
+                        // Si un modificador ya equipó un arma, no se fuerza
+                        // a equipar otra: se empieza atacando.
+                        setGuidedStepValue(weapon ? GUIDED_STEPS.ATTACK_3 : GUIDED_STEPS.EQUIP_5);
+                        setGuidedActiveValue(true);
+                    }
+                }
+                setDungeon(roundDeck);
                 setDiscardPile([]);
 
                 // El miniboss se spawnnea DESPUÉS de barajar: shuffleDeck reemplaza
@@ -1240,6 +1599,68 @@ const GamePageInner = () => {
                 // la Reina Slime) se sobrescribían y se perdían.
                 if (pendingMiniboss) {
                     handleMiniboss(pendingMiniboss);
+                }
+
+                // T1 Boss (spec 001 RF-1/RF-2 esqueleto): encuentro en zona
+                // separada, sin filas Carta en la mano ni cambios en
+                // baraja/mazo. Spec 005 T5: en múltiplo de 10 se sortea el
+                // Boss vía evento `drawBoss` (azar del adaptador) y se inicia
+                // con su `vida_minima` (RF03/RF04).
+                if (isBossRound(startedRound)) {
+                    const bossSnapshot = { bossCodigo, bossHp, bossMaxHp, bossActive };
+                    const draw = selectBossForRound(bossSnapshot, null, { round: startedRound });
+                    let drawnCodigo = draw.state?.bossCodigo ?? bossCodigo;
+                    draw.events.forEach((drawEvent) => {
+                        if (drawEvent?.type === 'drawBoss') {
+                            drawnCodigo = drawBossCode(drawEvent.pool) ?? drawnCodigo;
+                        }
+                    });
+                    const catalogBoss = (bossCatalog ?? []).find((boss) => boss?.codigo === drawnCodigo);
+                    const minHp = resolveBossMinHp(
+                        { codigo: drawnCodigo },
+                        { minHp: catalogBoss?.vida_minima },
+                    );
+                    const bossInit = initBossEncounter(
+                        bossSnapshot,
+                        { codigo: drawnCodigo },
+                        { round: startedRound, fixedHp: 0, variableHp: 0, minHp },
+                    );
+                    if (bossInit.handled) {
+                        setBossCodigo(bossInit.state.bossCodigo);
+                        setBossMaxHp(bossInit.state.bossMaxHp);
+                        setBossHp(bossInit.state.bossHp);
+                        setBossActive(bossInit.state.bossActive);
+                        setBossGoldPaid(bossInit.state.bossGoldPaid ?? BOSS_DEFAULTS.bossGoldPaid);
+                        // Spec 005 RF10: la sed corta una progresiva ya iniciada
+                        // antes de entrar al encuentro (12-Corazón).
+                        if (isCarrotCrazeBoss(bossInit.state.bossCodigo) && progresiveHealTurns.current > 0) {
+                            progresiveHeal.current = 0;
+                            progresiveHealTurns.current = 0;
+                            logsRef.current.push(`${logsRef.current.length + 1} - ${t('game:logs.progHealBlocked')}`);
+                        }
+                    }
+                    bossInit.events.forEach((bossEvent) => {
+                        if (bossEvent?.type === 'rollBossHp') {
+                            // RF-2 pendiente: sin rango aprobado, variable 0.
+                            const rolled = initBossEncounter(
+                                bossSnapshot,
+                                { codigo: bossEvent.codigo },
+                                {
+                                    round: bossEvent.round,
+                                    fixedHp: bossEvent.fixedHp,
+                                    variableHp: 0,
+                                    minHp: bossEvent.minHp ?? minHp,
+                                },
+                            );
+                            if (rolled.handled) {
+                                setBossCodigo(rolled.state.bossCodigo);
+                                setBossMaxHp(rolled.state.bossMaxHp);
+                                setBossHp(rolled.state.bossHp);
+                                setBossActive(rolled.state.bossActive);
+                                setBossGoldPaid(rolled.state.bossGoldPaid ?? BOSS_DEFAULTS.bossGoldPaid);
+                            }
+                        }
+                    });
                 }
 
                 // Simplificación de la lógica de habilidades (sellada → no reactivar)
@@ -1387,6 +1808,7 @@ const GamePageInner = () => {
             availableAbility,
             isGambler,
             isVampire,
+            carrotCraze: carrotCrazeActive,
         });
 
         const commitCardEffects = (next) => {
@@ -1512,9 +1934,27 @@ const GamePageInner = () => {
             if (vitamine && currentHeal.current + health > maxHealth) {
                 vitamineValue.current = Math.min(2, (currentHeal.current + health - maxHealth));
             }
-            setHealth(prev => Math.max(0, Math.min(maxHealth, prev + currentHeal.current)));
-            healAnimation(currentHeal.current)
-            healedLife.current += currentHeal.current;
+            // T5 Boss (spec 001 RF-8, rev. vuelta 1): Corrosión del Zombie
+            // (−2 a la curación general). La pura decide (params PROPUESTA);
+            // aquí solo se aplica el `finalHeal` del evento con las funciones
+            // existentes. Alcance exacto [NECESITA ACLARACIÓN] (spec RF-8).
+            let healToApply = currentHeal.current;
+            if (bossActive) {
+                const zombieHeal = applyZombieCorrosion(
+                    { bossCodigo, bossHp, bossMaxHp, bossActive },
+                    { codigo: bossCodigo },
+                    { healAmount: currentHeal.current },
+                );
+                zombieHeal.events.forEach((bossEvent) => {
+                    if (bossEvent?.type === 'bossZombieHealPenalty') {
+                        healToApply = bossEvent.finalHeal;
+                        logsRef.current.push(`${logsRef.current.length + 1} - ${t('game:logs.bossZombieHeal', { amount: bossEvent.healPenalty })}`);
+                    }
+                });
+            }
+            setHealth(prev => Math.max(0, Math.min(maxHealth, prev + healToApply)));
+            healAnimation(healToApply)
+            healedLife.current += healToApply;
             healedRef.current = true
             logsRef.current.push((logsRef.current.length + 1) + " - " + t('game:logs.healed', { valor: card?.valor, palo: card?.palo, amount: currentHeal.current }))
 
@@ -1616,7 +2056,7 @@ const GamePageInner = () => {
             // Cálculos base de combate (matemática pura en game/combat.js).
             // La tirada de crítico se genera aquí y se inyecta al puro.
             const lastSlainCard = slainMonsters[slainMonsters.length - 1];
-            const combat = calcCombatDamage({
+            const combatInput = {
                 enemyValor: card?.valor,
                 palo: card?.palo,
                 hasWeapon: Boolean(weapon),
@@ -1647,7 +2087,27 @@ const GamePageInner = () => {
                     flat: (isGuardian && isGuardianTarget(card)) ? GUARDIAN_FLAT_REDUCTION : 0,
                     stance: guardianStanceKeys.current.has(card?.key) && isGuardianTarget(card),
                 },
-            });
+            };
+            // T3 Boss (spec 001 RF-5): durante el encuentro, el combate normal
+            // contra Pica/Trebol se planifica vía la pura delegada (mismo
+            // calcCombatDamage, sin duplicar; el Boss sin palo no hereda
+            // exenciones de tipo-miniboss, interacción explícita pendiente).
+            // El finalDmg llega vía el evento `bossCombatResolved`; fuera del
+            // encuentro, cálculo directo como siempre.
+            const bossPlan = bossActive ? resolveBossEncounterCombat(
+                { bossCodigo, bossHp, bossMaxHp, bossActive },
+                { palo: card?.palo, valor: card?.valor },
+                {
+                    combat: combatInput,
+                    lifesteal: {
+                        antiheal: antiheal.current,
+                        healthSteal: healthSteal.current,
+                        isVampire,
+                        maxHealthSteal,
+                    },
+                },
+            ) : { handled: false, events: [] };
+            const combat = bossPlan.handled ? bossPlan.events[0].combat : calcCombatDamage(combatInput);
             const { criticalMultiplier, finalUserDmg } = combat;
             let { finalDmg, isSlain } = combat;
             if (criticalMultiplier > 1) {
@@ -1690,7 +2150,9 @@ const GamePageInner = () => {
                     setHealth(1);
                     logsRef.current.push(`${logsRef.current.length + 1} - ${t('game:logs.guardianAngel')}`);
                 } else {
-                    setHealth(prev => Math.max(0, prev - dmg));
+                    // T5 spec 003 (RF-5): con daño desactivado la vida no
+                    // baja; el robo de vida (setHealth separado) sigue curando.
+                    setHealth(prev => (adminMatch.adminNoDamage ? prev : Math.max(0, prev - dmg)));
                 }
             };
 
@@ -1719,6 +2181,7 @@ const GamePageInner = () => {
                     weaponDmg: weaponDmg.current,
                     userExtraDmg: userExtraDmg.current,
                     maxHealthSteal,
+                    carrotCraze: carrotCrazeActive,
                 });
                 if (lifestealHeal > 0) {
                     const heal = lifestealHeal;
@@ -1729,7 +2192,7 @@ const GamePageInner = () => {
                     healthStealAnimation(heal);
                     setHealth(prev => Math.min(maxHealth, prev + heal));
                 }
-                if (!antiheal.current && weaponHealthSteal.current) {
+                if (!antiheal.current && weaponHealthSteal.current && !carrotCrazeActive) {
                     setHealth(prev => Math.min(maxHealth, prev + weaponHealthStealQuantity.current));
                 }
             } else {
@@ -1748,6 +2211,7 @@ const GamePageInner = () => {
                     enemyValor: card?.valor,
                     finalUserDmg,
                     maxHealthSteal,
+                    carrotCraze: carrotCrazeActive,
                 });
                 if (vampireHeal > 0) {
                     const heal = vampireHeal;
@@ -1799,7 +2263,7 @@ const GamePageInner = () => {
             const potion = rollAlchemistPotion(Math.floor(Math.random() * 100));
             if (potion === 'heal') {
                 const amount = calcPotionHeal({ health, maxHealth });
-                if (!antiheal.current) {
+                if (!antiheal.current && !carrotCrazeActive) {
                     setHealth(prev => Math.min(maxHealth, prev + amount));
                     healAnimation(amount);
                     healedLife.current += amount;
@@ -1821,6 +2285,15 @@ const GamePageInner = () => {
 
 
         const processCardAction = useCallback((card) => {
+            // Spec 007: durante la apertura guiada solo se permite la carta
+            // del paso actual (el resto se bloquea con el aviso del paso).
+            if (guidedActiveRef.current && guidedStepRef.current && canAdvanceGuidedStep() && !isGuidedCardAllowed(guidedStepRef.current, card)) {
+                const tip = guidedStepTip(guidedStepRef.current);
+                if (tip) setActiveTip(tip);
+                logsRef.current.push(`${logsRef.current.length + 1} - ${t('game:logs.guidedBlocked')}`);
+                return;
+            }
+
             setCanBeClicked(false);
             document.body.style.cursor = "url('/images/cursor/Cursor_2.webp') 16 16, auto";
             let validMove = false;
@@ -1985,6 +2458,213 @@ const GamePageInner = () => {
                         round: rounds,
                         miniboss: false,
                     });
+                    // T2 Boss (spec 001 RF-4a/RF-4b): daño V/2 sobre el valor
+                    // de la carta enemiga. El Boss es entidad independiente
+                    // (identidad `codigo` de GET /bosses, nunca fila Carta):
+                    // la pura decide; aquí solo se aplica el estado y se
+                    // consumen los events. T9 (RF-4b PROPUESTA): la
+                    // acumulación interna es exacta y lo APLICADO/mostrado
+                    // es ceil (V=13 -> 7); se aplica `appliedBossHp`.
+                    const bossHit = applyBossDamage(
+                        { bossCodigo, bossHp, bossMaxHp, bossActive },
+                        { palo: card?.palo, valor: card?.valor },
+                    );
+                    const bossHpApplied = bossHit.handled
+                        ? (bossHit.events[0]?.appliedBossHp ?? bossHit.state.bossHp)
+                        : bossHp;
+                    if (bossHit.handled) {
+                        setBossHp(bossHpApplied);
+                    }
+                    // T2 spec 004 (RF-1): el Boss a 0 NUNCA dispara victoria
+                    // ni fin de partida (ronda 10/20/30 o invocado desde
+                    // admin): queda marcado derrotado (`bossDefeated`) y la
+                    // ronda continúa con el flujo normal. El oro (`bossGold`,
+                    // una sola vez) lo paga T4; aquí no se cierra nada ni se
+                    // registra victoria. `health=0` → derrota normal vía el
+                    // efecto de `health`. Muerte simultánea: orden pendiente
+                    // (spec.md RF-9); ya no cuenta como victoria.
+                    const bossEnd = resolveBossEnd(
+                        {
+                            bossCodigo,
+                            bossHp: bossHpApplied,
+                            bossMaxHp,
+                            bossActive,
+                        },
+                        { health },
+                    );
+                    const bossEndType = bossEnd.handled ? bossEnd.events[0]?.type : null;
+                    // Derrotado = evento de la pura o vida aplicada a 0 (misma
+                    // condición que `isBossDefeated` en la capa pura). Sin
+                    // victoria ni fin: la ronda continúa (el oro, debajo).
+                    const bossDown = bossEndType === 'bossDefeated' || isBossDefeated(bossHpApplied);
+                    // T4 spec 004 (RF-2/RF-5): al llegar a 0 se paga el oro
+                    // del Boss UNA sola vez (idempotente vía `bossGoldPaid`)
+                    // y el encuentro/ronda continúa (también con Boss admin
+                    // temprano). Balance bloqueado (RF-4): sin ratio
+                    // efectivo (`params: undefined`, RATIO_ORO inerte) la
+                    // pura devuelve `handled=false` y no hay pago.
+                    const bossGoldPlan = bossDown ? planBossGold(
+                        {
+                            bossCodigo,
+                            bossHp: bossHpApplied,
+                            bossMaxHp,
+                            bossActive,
+                            bossGoldPaid,
+                        },
+                        { bossMaxHp, codigo: bossCodigo },
+                        { params: undefined },
+                    ) : { handled: false, events: [] };
+                    bossGoldPlan.events.forEach((bossEvent) => {
+                        if (bossEvent?.type === 'bossGold') {
+                            setGold((prev) => prev + bossEvent.amount);
+                            coinAnimation(bossEvent.amount);
+                            totalEarnedGold.current += bossEvent.amount;
+                            setBossGoldPaid(true);
+                        }
+                    });
+                    // Logro + desenganche al derrotar (spec 004 RF-2/RF-5):
+                    // el encuentro termina aquí (sin contraataques, efectos
+                    // ni zona) y la ronda continúa con el flujo normal. El
+                    // logro sigue el patrón miniboss (`handleNewAchievement`;
+                    // sin fila en el back no hay toast, protegido).
+                    const bossAchievement = bossEnd.events.find((bossEvent) => bossEvent?.type === 'bossDefeated')?.achievement
+                        ?? (bossDown ? BOSS_ACHIEVEMENTS[bossCodigo] ?? null : null);
+                    if (bossDown) {
+                        if (bossAchievement) {
+                            handleNewAchievement(bossAchievement);
+                        }
+                        setBossActive(false);
+                        bossHandsPlayed.current = 0;
+                        draculaFeastPending.current = false;
+                    }
+                    // T4 Boss (spec 001 RF-6/RF-7): contraataque + escalado
+                    // parametrizados por `codigo`. El `dañoBase` llega de la
+                    // entrada `GET /bosses` por `codigo` (RF-11) y la fórmula
+                    // de `params` sigue [NECESITA ACLARACIÓN]: sin catálogo
+                    // ni params no hay base efectiva y la pura devuelve
+                    // `handled=false` (sin escalado ni balance en silencio).
+                    // Con `handled=true`, el evento `bossCounterattack` se
+                    // aplica con las funciones existentes (animación + vida).
+                    // Con el Boss derrotado no contraataca (sigue la ronda).
+                    // T11 (spec 001 RF-6): cadencia cada 3 manos
+                    // (`BOSS_COUNTER_CADENCE`, PROPUESTA punto medio del rango
+                    // 2..4 pendiente de aprobación). Cada jugada válida con
+                    // encuentro activo y Boss no derrotado cuenta como una mano
+                    // (+1 antes de evaluar: 3 y 6 contraatacan); la huida
+                    // también cuenta (ver `scape`). Mitigaciones pendientes
+                    // (spec.md RF-6, sin cambio silencioso).
+                    // T8 (RF-7): escalado por enemigos parametrizado
+                    // (`calcBossScaledDamage`). Qué cuenta como `nEnemigos`
+                    // (mazo del encuentro, mano o histórico) sigue
+                    // [NECESITA ACLARACIÓN] (spec.md RF-7/RF-1) y los params
+                    // (k/divisor/porTramo) no son efectivos hasta aprobación:
+                    // se pasa `enemies: undefined` y `params: undefined`
+                    // (sin escalado ni balance en silencio).
+                    if (bossActive && !bossDown) {
+                        bossHandsPlayed.current += 1;
+                    }
+                    const bossCounter = bossDown ? { handled: false, events: [] } : applyBossCounterattack(
+                        {
+                            bossCodigo,
+                            bossHp: bossHpApplied,
+                            bossMaxHp,
+                            bossActive,
+                        },
+                        { baseDamage: resolveBossBaseDamage(bossCatalog, bossCodigo) ?? undefined, codigo: bossCodigo },
+                        { round: rounds, params: undefined, enemies: undefined, handsPlayed: bossHandsPlayed.current },
+                    );
+                    // T9 (RF-4b PROPUESTA): el contraataque del Boss aplica
+                    // floor (6,5 -> 6); se muestra con `fmtNum` según locale.
+                    const bossLocale = i18n?.language?.startsWith('en') ? 'en' : 'es';
+                    bossCounter.events.forEach((bossEvent) => {
+                        if (bossEvent?.type === 'bossCounterattack') {
+                            const bossApplied = bossEvent?.appliedDamage ?? bossEvent.damage;
+                            damageAnimation(bossApplied);
+                            // T5 spec 003 (RF-5): sin-daño también cubre el
+                            // contraataque del Boss.
+                            setHealth((prev) => (adminMatch.adminNoDamage ? prev : Math.max(0, prev - bossApplied)));
+                            logsRef.current.push(`${logsRef.current.length + 1} - ${t('game:logs.bossCounterattack', { damage: fmtNum(bossLocale, bossApplied) })}`);
+                        }
+                    });
+                    // T5 Boss (spec 001 RF-8, rev. vuelta 1): efectos únicos
+                    // cableados. El contador de manos ya se incrementó junto
+                    // al contraataque (T11: +1 por jugada válida con
+                    // encuentro activo y Boss no derrotado); las puras deciden con
+                    // params PROPUESTA (sin balance nuevo), aquí solo se
+                    // aplica estado y se consumen events con las funciones
+                    // existentes. Con el Boss derrotado no hay efectos.
+                    if (bossActive && !bossDown) {
+                        const bossEffectSnapshot = {
+                            bossCodigo,
+                            bossHp: bossHpApplied,
+                            bossMaxHp,
+                            bossActive,
+                            maxHealth,
+                        };
+                        // Rey Lich: −2 vida máxima cada 5 manos.
+                        const lich = applyLichPlague(
+                            bossEffectSnapshot,
+                            { codigo: bossCodigo },
+                            { handsPlayed: bossHandsPlayed.current },
+                        );
+                        lich.events.forEach((bossEvent) => {
+                            if (bossEvent?.type === 'bossLichPlague') {
+                                setMaxHealth(bossEvent.maxHealth);
+                                logsRef.current.push(`${logsRef.current.length + 1} - ${t('game:logs.bossLichPlague', { amount: bossEvent.loss })}`);
+                            }
+                        });
+                        // Drácula: solo festín cada 5 manos (sin robo al jugador).
+                        // Devora un enemigo Pica/Trébol de la mano visible, lo
+                        // manda a descartes y cura su valor (tope bossMaxHp).
+                        // Sin enemigo: queda pendiente y reintenta cada mano
+                        // siguiente hasta que haya uno (huidas ya cuentan como
+                        // mano en bossHandsPlayed).
+                        const draculaFeast = applyDraculaVampirism(
+                            {
+                                ...bossEffectSnapshot,
+                                bossFeastPending: draculaFeastPending.current,
+                            },
+                            { codigo: bossCodigo },
+                            { handsPlayed: bossHandsPlayed.current },
+                        );
+                        draculaFeast.events.forEach((bossEvent) => {
+                            if (bossEvent?.type === 'pickRandomEnemy') {
+                                draculaFeastPending.current = true;
+                                const foes = room.filter((c) => c?.palo === 'Pica' || c?.palo === 'Trebol');
+                                if (foes.length > 0) {
+                                    const prey = foes[Math.floor(Math.random() * foes.length)];
+                                    const feast = applyDraculaVampirism(
+                                        {
+                                            ...bossEffectSnapshot,
+                                            bossFeastPending: true,
+                                        },
+                                        { codigo: bossCodigo },
+                                        { handsPlayed: bossHandsPlayed.current, randomEnemyValor: prey?.valor },
+                                    );
+                                    feast.events.forEach((feastEvent) => {
+                                        if (feastEvent?.type === 'bossDraculaFeast') {
+                                            draculaFeastPending.current = false;
+                                            setBossHp(feastEvent.bossHp);
+                                            moveCardToDiscard([prey]);
+                                            logsRef.current.push(`${logsRef.current.length + 1} - ${t('game:logs.bossDraculaFeast', { amount: feastEvent.enemyValor })}`);
+                                        }
+                                    });
+                                }
+                            }
+                        });
+                        // Zombie: +1 veneno cada 5 manos.
+                        const zombie = applyZombieCorrosion(
+                            bossEffectSnapshot,
+                            { codigo: bossCodigo },
+                            { handsPlayed: bossHandsPlayed.current },
+                        );
+                        zombie.events.forEach((bossEvent) => {
+                            if (bossEvent?.type === 'bossZombiePoison') {
+                                poison.current += bossEvent.poisonGain;
+                                logsRef.current.push(`${logsRef.current.length + 1} - ${t('game:logs.bossZombiePoison', { amount: bossEvent.poisonGain })}`);
+                            }
+                        });
+                    }
                 }
                 if (scavenger && validMove) {
                     if (Math.floor(Math.random() * 100) < 10) {
@@ -2008,10 +2688,15 @@ const GamePageInner = () => {
                 }
                 canScape.current = false;
                 totalCardsUsed.current += 1;
+                // Spec 007: avance del paso guiado tras una acción válida.
+                if (guidedActiveRef.current) {
+                    const nextGuided = advanceGuidedStep(guidedStepRef.current, card);
+                    if (nextGuided !== guidedStepRef.current) setGuidedStepValue(nextGuided);
+                }
             } else {
                 logsRef.current.push(`${logsRef.current.length + 1} - ${t('game:logs.invalidMove')}`);
             }
-        }, [handleHeal, handleWeapon, handleCombat, grandma, character]);
+        }, [handleHeal, handleWeapon, handleCombat, grandma, character, bossCodigo, bossHp, bossMaxHp, bossActive]);
         // =====================================================
         // CAPA 8 — INTERACCIÓN DEL JUGADOR
         // =====================================================
@@ -2072,6 +2757,14 @@ const GamePageInner = () => {
             // abilityLockRef: evita disparos duplicados mientras el estado de
             // disponibilidad aún no se ha propagado (doble clic).
             if (!availableAbility || abilityLockRef.current) return;
+
+            // Spec 007: la habilidad se bloquea durante los pasos forzados de
+            // la apertura (podría alterar la mano guiada).
+            if (guidedActiveRef.current && guidedStepRef.current && canAdvanceGuidedStep() && !isGuidedFreeStep(guidedStepRef.current)) {
+                const tip = guidedStepTip(guidedStepRef.current);
+                if (tip) setActiveTip(tip);
+                return;
+            }
 
             const handler = ABILITY_HANDLERS[character?.habilidad_personaje?.codigo];
             if (!handler) return;
@@ -2310,13 +3003,28 @@ const GamePageInner = () => {
         // =====================================================
 
         // Sin dependencias de funciones propias
+        // T6 Boss (spec 001 RF-10): la derrota durante el encuentro es la
+        // normal (guardado vía `saveAuto` + bandera `gameSavedRef`, sin
+        // duplicar; recarga/cierre con personaje → `saveLossOnUnload`
+        // keepalive sin logros, SALIDA Y DERROTAS). Solo se añade el log de
+        // la zona separada y se desactiva. Si el Boss ya cayó, la victoria
+        // (FIN DE PARTIDA) manda sobre la derrota simultánea (orden
+        // pendiente, spec.md RF-9).
+        // T10 (spec 001 RF-10): además se arma `bossDefeatSaveRef` para que
+        // el guardado registre ronda fija 10 (derrota normal en ronda
+        // intermedia, igual que enemigo/miniboss).
         useEffect(() => {
-            if (health <= 0) {
+            if (health <= 0 && !gameWin) {
+                if (bossActive) {
+                    logsRef.current.push(`${logsRef.current.length + 1} - ${t('game:logs.bossDefeat')}`);
+                    setBossActive(false);
+                    bossDefeatSaveRef.current = true;
+                }
                 setGameOn(false);
                 setGameOver(true);
                 setGameWin(false);
             }
-        }, [health]);
+        }, [health, gameWin, bossActive]);
 
         useEffect(() => {
             if (canBeClicked === false) {
@@ -2412,6 +3120,7 @@ const GamePageInner = () => {
             if (gameOn) {
                 // Nueva partida activa: se vuelve a permitir el guardado
                 resetSaveFlag();
+                bossDefeatSaveRef.current = false;
                 startTimer();
             } else if (user && rounds > 0) {
                 stopTimer();
@@ -2421,7 +3130,12 @@ const GamePageInner = () => {
                     healed: healedLife.current,
                     defeated: enemysDefeated,
                     continuedGame,
+                    // T10 (spec 001 RF-10): derrota por Boss → ronda fija 10
+                    // en `POST /partidas` (derrota normal en ronda intermedia).
+                    // El resto de fines conserva el espejo de rondas.
+                    rounds: bossDefeatSaveRef.current ? resolveBossDefeatRounds() : undefined,
                 });
+                bossDefeatSaveRef.current = false;
             }
 
             return () => stopTimer();
@@ -2556,13 +3270,30 @@ const GamePageInner = () => {
         }, [room, isGambler, isVampire])
 
         // Cuando el mazo base de la partida esté listo, se carga en el mazo de juego.
+        // Spec 004 T3 (RF-3, §10-salida-derrotas): solo completar la
+        // baraja de la ronda 10 dispara victoria + fin (paso efectivo a
+        // ronda 11). La pura decide; aquí solo se aplica el estado. El
+        // guardado (`POST /partidas`, victoria:true) lo hace el `saveAuto`
+        // existente al apagarse el timer, con su bandera anti-duplicados
+        // (sin `POST` directo aquí, sin duplicar al recargar). Rondas
+        // 11+ (postgame) u otras siguen el flujo normal de ronda.
         useEffect(() => {
             const totalCardsAvailable = (dungeon?.length || 0) + (room?.length || 0);
 
             if (matchDeck && matchDeck.length > 0 && totalCardsAvailable === 0 && !isScapingRef.current && !isDrawingRef.current) {
+                const deckVictory = resolveRoundTenVictory(
+                    { rounds },
+                    { dungeonCount: dungeon?.length ?? 0, roomCount: room?.length ?? 0 },
+                );
+                if (deckVictory.handled) {
+                    setGameOn(false);
+                    setGameWin(true);
+                    cardRefs.current = [];
+                    return;
+                }
                 startNewRound().catch((roundError) => console.error("Error al iniciar la ronda:", roundError));
             }
-        }, [matchDeck, dungeon, room]);
+        }, [matchDeck, dungeon, room, rounds]);
 
         // Cambios de modificadores
         useEffect(() => {
@@ -2577,21 +3308,33 @@ const GamePageInner = () => {
         useEffect(() => {
             const gestionarSalidaNavbar = async (e) => {
                 const rutaDestino = e.detail.destino;
+                let choseModal = false;
                 try {
                     // Sin personaje no hay partida que contar como derrota.
                     if (hasCharacter()) {
-                        await saveExit({
-                            time: timeRef.current,
-                            gold: totalEarnedGold.current,
-                            healed: healedLife.current,
-                            victory: false,
-                            reason: 'navbar',
-                        });
+                        // Spec 003 T7/RF-8: con modo admin la salida abre el
+                        // modal de elección (victoria/derrota) en vez de
+                        // guardar derrota directa.
+                        if (adminMatch.adminManipulated) {
+                            pendingExitRef.current = rutaDestino;
+                            setIsModalOpen(true);
+                            choseModal = true;
+                        } else {
+                            await saveExit({
+                                time: timeRef.current,
+                                gold: totalEarnedGold.current,
+                                healed: healedLife.current,
+                                victory: false,
+                                reason: 'navbar',
+                            });
+                        }
                     }
                 } catch (error) {
                     console.error("Error al guardar la partida desde el Navbar:", error);
                 } finally {
-                    navigate(rutaDestino);
+                    if (!choseModal) {
+                        navigate(rutaDestino);
+                    }
                 }
             };
 
@@ -2635,13 +3378,18 @@ const GamePageInner = () => {
         // keepalive (axios no sobrevive al unload). Solo con partida en
         // curso (gameOn): si ya terminó, el guardado normal la cubrió.
         // No dispara en navegación interna SPA (no hay unload).
+        // T10 (spec 001 RF-10): durante el encuentro se registra ronda fija
+        // 10 (derrota normal en ronda intermedia), igual que la muerte.
+        // Spec 003 T7/RF-8 (CL-5): siempre derrota incluso con modo admin
+        // (sin elección, sin logros) y sin duplicar un guardado ya hecho.
         useEffect(() => {
             const handlePageHide = () => {
                 if (!gameOn) return;
                 if (!hasCharacter()) return;
+                if (wasSaved()) return;
                 saveLossOnUnload({
                     tiempo: timeRef.current,
-                    rondas: rounds,
+                    rondas: bossActive ? resolveBossDefeatRounds() : rounds,
                     oro_obtenido: totalEarnedGold.current,
                     vida_curada: healedLife.current,
                     enemigos_enfrentados: enemysDefeated,
@@ -2652,7 +3400,7 @@ const GamePageInner = () => {
             return () => {
                 window.removeEventListener('pagehide', handlePageHide);
             };
-        }, [gameOn, rounds, enemysDefeated, hasCharacter, saveLossOnUnload]);
+        }, [gameOn, rounds, enemysDefeated, hasCharacter, wasSaved, saveLossOnUnload, bossActive]);
 
         useEffect(() => {
             return () => {
@@ -2678,6 +3426,103 @@ const GamePageInner = () => {
             };
         }, []);
 
+        // Tutorial en partida (spec 006): elige un aviso no visto cuando cambia
+        // la mano o un encuentro. `tipContextRef` evita repetir el mismo aviso
+        // tras cerrarlo; `markTipSeen` lo persiste en SettingsProvider.
+        useEffect(() => {
+            if (!tipsEnabled || !gameOn || activeTip || guidedOpeningActive) return;
+            const roomKey = room.map((card) => card?.key ?? '').join('|');
+            const contextKey = [roomKey, shopAvailable, selectModifier, minibossActive, bossActive].join('|');
+            if (tipContextRef.current === contextKey) return;
+            tipContextRef.current = contextKey;
+
+            const next = pickGameTip({
+                rounds,
+                room,
+                weapon,
+                cardsUsed: totalCardsUsed.current,
+                canFlee: dungeon.length !== 0 && webTurns.current === 0 && canScape.current && gameOn,
+                availableAbility: availableAbility && gameOn,
+                shopAvailable,
+                selectModifier,
+                minibossActive,
+                bossActive,
+                seen: seenTips,
+            });
+            if (next && !isTipSeen(next)) {
+                markTipSeen(next);
+                setActiveTip(next);
+            }
+        }, [tipsEnabled, gameOn, activeTip, guidedOpeningActive, room, weapon, rounds, shopAvailable, selectModifier, minibossActive, bossActive, availableAbility, dungeon.length, seenTips, isTipSeen, markTipSeen]);
+
+        // Apertura guiada (spec 007): el aviso lo marca el paso actual, no la
+        // lista genérica. Se muestra al cambiar de paso y se puede cerrar.
+        useEffect(() => {
+            if (!guidedOpeningActive || !guidedStep) return;
+            const tipId = guidedStepTip(guidedStep);
+            if (tipId) setActiveTip(tipId);
+        }, [guidedOpeningActive, guidedStep]);
+
+        // Foco visual: oscurece el resto y resalta la carta del paso actual.
+        useEffect(() => {
+            if (!guidedOpeningActive || !guidedStep || !gameOn) {
+                setGuidedSpotlight(null);
+                return undefined;
+            }
+            const target = guidedTargetCard(guidedStep, room);
+            if (!target) {
+                setGuidedSpotlight(null);
+                return undefined;
+            }
+
+            const update = () => {
+                const rect = cardRefs.current?.[target.key]?.getScreenRect?.();
+                setGuidedSpotlight(rect ?? null);
+            };
+            update();
+            window.addEventListener('resize', update);
+            window.addEventListener('scroll', update, true);
+            return () => {
+                window.removeEventListener('resize', update);
+                window.removeEventListener('scroll', update, true);
+            };
+        }, [guidedOpeningActive, guidedStep, gameOn, room, layout]);
+
+        // Cierre de seguridad: si la apertura sigue activa al abrir la tienda
+        // (fin de la ronda 1), se completa para no dejar nada bloqueado.
+        useEffect(() => {
+            if (guidedOpeningActive && shopAvailable) {
+                setGuidedActiveValue(false);
+                setGuidedStepValue(GUIDED_STEPS.DONE);
+                setActiveTip(null);
+                setGuidedSpotlight(null);
+                completeGuidedOpening();
+            }
+        }, [guidedOpeningActive, shopAvailable, setGuidedActiveValue, setGuidedStepValue, completeGuidedOpening]);
+
+        // Si se desactivan los consejos, se oculta el aviso y se libera el
+        // bloqueo de la apertura (la marca queda pendiente para otra partida).
+        useEffect(() => {
+            if (!tipsEnabled) {
+                setActiveTip(null);
+                setGuidedSpotlight(null);
+                if (guidedActiveRef.current) {
+                    setGuidedActiveValue(false);
+                    setGuidedStepValue(null);
+                }
+            }
+        }, [tipsEnabled, setGuidedActiveValue, setGuidedStepValue]);
+
+        // Ajustes desde la tuerca del footer en partida (spec 006, RF09):
+        // se abre un modal, no se navega, así que no se desmonta GamePage.
+        useEffect(() => {
+            const openSettings = () => setSettingsOpen(true);
+            window.addEventListener('abrirAjustesPartida', openSettings);
+            return () => {
+                window.removeEventListener('abrirAjustesPartida', openSettings);
+            };
+        }, []);
+
     try {
         // =====================================================
         // CAPA 12 — RENDER
@@ -2699,6 +3544,7 @@ const GamePageInner = () => {
                     <ViewTransition>
                         <SelectCharacter />
                     </ViewTransition>
+                    <GameSettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
                 </Fragment>
             )
         }
@@ -2709,6 +3555,8 @@ const GamePageInner = () => {
                     <ViewTransition>
                         <SelectModifier rounds={rounds} setSelectModifier={setSelectModifier} setModifiersLoading={setModifiersLoading} />
                     </ViewTransition>
+                    {tipsEnabled && gameOn ? <GameTips tipId={activeTip} onDismiss={() => setActiveTip(null)} /> : null}
+                    <GameSettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
                 </Fragment>
             )
         }
@@ -2743,10 +3591,15 @@ const GamePageInner = () => {
                             amego={amego.current}
                         />
                     </ViewTransition>
+                    {tipsEnabled && gameOn ? <GameTips tipId={activeTip} onDismiss={() => setActiveTip(null)} /> : null}
+                    <GameSettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
                 </Fragment>
             )
         }
         if (isModalOpen) {
+            // Spec 003 T7/RF-8: con modo admin el modal ofrece guardar la
+            // salida como victoria o como derrota y respeta la elección.
+            const exitManipulated = adminMatch.adminManipulated;
             return (
                 <>
                     {/* Contenido principal de la partida */}
@@ -2754,9 +3607,12 @@ const GamePageInner = () => {
                     <ConfirmationModal
                         isOpen={isModalOpen}
                         onClose={() => handleCloseModal()}
-                        onConfirm={handleConfirmAction}
+                        onConfirm={() => handleConfirmAction(false)}
                         title={t('exitTitle')}
-                        message={t('exitMessage')}
+                        message={t(exitManipulated ? 'exitAdminChoiceMessage' : 'exitMessage')}
+                        confirmLabel={exitManipulated ? t('exitSaveDefeat') : undefined}
+                        altConfirmLabel={exitManipulated ? t('exitSaveVictory') : undefined}
+                        onAltConfirm={exitManipulated ? () => handleConfirmAction(true) : undefined}
                     />
                 </>
             );
@@ -2821,7 +3677,7 @@ const GamePageInner = () => {
         };
         return (
             <Fragment>
-                <div className="game">
+                <div className={bossActive ? "game boss-active" : "game"}>
                     {
                         !gameOn ?
                             <GameOverMenu
@@ -2840,6 +3696,45 @@ const GamePageInner = () => {
                             /> :
                             <></>
                     }
+                        {/* Panel admin solo-dev (spec 003 T6, RF-9, CL-6):
+                            fuera de dev no se monta. Sin catálogo de bosses
+                            vigente en el front (GET /bosses pendiente): se
+                            pasa lista vacía sin inventar valores (RNF-2). */}
+                        {adminEnabled ? (
+                            <Suspense fallback={null}>
+                            <Fragment>
+                                <AdminMatchBadge manipulated={adminMatch.adminManipulated} />
+                                <AdminMatchPanel
+                                    open={adminOpen}
+                                    enabled={adminEnabled}
+                                    manipulated={adminMatch.adminManipulated}
+                                    noDamage={adminMatch.adminNoDamage}
+                                    cards={adminCardOptions}
+                                    modifiers={adminModifierOptions}
+                                    characters={adminCharacterOptions}
+                                    bosses={adminBossOptions}
+                                    onSetRound={(round) => { adminMatch.setRound(round); }}
+                                    onSpawnCard={(selection) => { adminMatch.spawnCard({ cardId: selection?.cardId, destination: selection?.destination }); }}
+                                    onApplyModifier={(modifierId) => { adminMatch.applyModifier(modifierId); }}
+                                    onChangeCharacter={(characterId) => { adminMatch.changeCharacter(characterId); }}
+                                    onStartBoss={(bossCodigo) => { adminMatch.startBoss(bossCodigo); }}
+                                    onToggleNoDamage={(next) => { adminMatch.setNoDamage(next); }}
+                                    onOpenShop={() => { adminMatch.openShop(); }}
+                                    onSetGoldAmount={(amount) => { adminMatch.setGoldAmount(amount); }}
+                                    onClose={() => { setAdminOpen(false); }}
+                                />
+                            </Fragment>
+                            </Suspense>
+                        ) : null}
+                    {/* Columna del Boss sobre el tablero (§09-bosses): fuera del
+                        tapete y de `.game-container`, sin tocar su tamaño */}
+                    <BossZone
+                        bossActive={bossActive}
+                        bossCodigo={bossCodigo}
+                        bossHp={bossHp}
+                        bossMaxHp={bossMaxHp}
+                        bossImage={(bossCatalog ?? []).find((boss) => boss?.codigo === bossCodigo)?.imagen ?? null}
+                    />
                     <div className="game-container">
 
                         {/* INTERFAZ IZQUIERDA */}
@@ -2873,8 +3768,8 @@ const GamePageInner = () => {
                             vampireUsed={vampireAbilityUsed.current}
                             availableAbility={availableAbility}
                             modifiers={modifiers}
-                            canFlee={(dungeon.length !== 0) && (webTurns.current === 0) && canScape.current && gameOn}
-                            canUseAbility={availableAbility && gameOn}
+                            canFlee={(dungeon.length !== 0) && (webTurns.current === 0) && canScape.current && gameOn && (!guidedOpeningActive || isGuidedFreeStep(guidedStep))}
+                            canUseAbility={availableAbility && gameOn && (!guidedOpeningActive || isGuidedFreeStep(guidedStep))}
                             onFlee={() => { scape() }}
                             onAbility={() => { handleUseAbility() }}
                         />
@@ -2928,6 +3823,9 @@ const GamePageInner = () => {
                         }
                     </div>
                 </div>
+                {tipsEnabled && gameOn ? <GameTips tipId={activeTip} onDismiss={() => setActiveTip(null)} /> : null}
+                <GuidedSpotlight rect={guidedSpotlight} />
+                <GameSettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
             </Fragment>
         );
     } catch (error) {

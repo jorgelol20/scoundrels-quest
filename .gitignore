@@ -8,3 +8,5 @@ back/src/.env
 back/src/.env
 back/docker-compose.yml
 **/.phpunit.result.cache
+.agents
+back/Caddyfile

@@ -31,9 +31,25 @@ export const CARD_EFFECT_DEFAULTS = {
     // Solo lectura en el puro (los escribe el dueño del estado en GamePage)
     isGambler: false,
     isVampire: false,
+    // Solo lectura en el puro: lo activa el adaptador durante el encuentro
+    // del Rey conejo asesino (`sed_zanahorias`, spec 005 RF05).
+    carrotCraze: false,
 };
 
 const delegated = (type, cardValue) => [{ type, cardValue }];
+
+/**
+ * Efectos bloqueados por `sed_zanahorias` (spec 005 RF05, lista cerrada).
+ * Las cartas de curación con `heal` quedan fuera y siguen funcionando.
+ */
+const CARROT_CRAZE_BLOCKED_EFFECTS = new Set([
+    'restore_ability',
+    'dmg_reduction',
+    'heal_roulete',
+    'progresive_heal',
+    'progresive_heal_turns',
+    'health_steal',
+]);
 
 /**
  * @param {object} state snapshot plano (ver CARD_EFFECT_DEFAULTS)
@@ -44,6 +60,16 @@ const delegated = (type, cardValue) => [{ type, cardValue }];
     const name = effect?.name;
     if (!name) {
         return { state, handled: false, events: [] };
+    }
+
+    if (state.carrotCraze && CARROT_CRAZE_BLOCKED_EFFECTS.has(name)) {
+        // `restore_ability` (11-Corazón) también deja `currentHeal` a 0 en su
+        // comportamiento normal: bloquear la restauración no debe convertirla
+        // en una carta que cura su valor.
+        if (name === 'restore_ability') {
+            return { state: { ...state, currentHeal: 0 }, handled: true, events: [] };
+        }
+        return { state, handled: true, events: [] };
     }
 
     switch (name) {

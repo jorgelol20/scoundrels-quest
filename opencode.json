@@ -1,0 +1,93 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "docs/constitution.md"
+  ],
+  "mcp": {
+    "servers": {
+      "chrome-devtools": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "chrome-devtools-mcp@latest",
+          "--no-usage-statistics"
+        ]
+      },
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp",
+        "oauth": false,
+        "headers": {
+          "CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}"
+        }
+      }
+    }
+  },
+  "permissions": [
+    {
+      "action": "webfetch",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "websearch",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "chrome-devtools_*",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "context7_*",
+      "resource": "*",
+      "effect": "deny"
+    }
+  ],
+  "agents": {
+    "build": {
+      "model": "opencode/big-pickle",
+      "permissions": [
+        {
+          "action": "chrome-devtools_*",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "context7_*",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    },
+    "planner": {
+      "permissions": [
+        {
+          "action": "context7_*",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    },
+    "implementer": {
+      "permissions": [
+        {
+          "action": "context7_*",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    },
+    "reviwer": {
+      "permissions": [
+        {
+          "action": "chrome-devtools_*",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    }
+  }
+}

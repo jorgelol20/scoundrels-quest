@@ -112,6 +112,40 @@ describe('applyCardEffectToState', () => {
     });
 });
 
+describe('applyCardEffectToState con carrotCraze (spec 005 RF05)', () => {
+    const carrotState = () => ({ ...baseState(), carrotCraze: true });
+
+    it.each([
+        'dmg_reduction',
+        'heal_roulete',
+        'progresive_heal',
+        'progresive_heal_turns',
+        'health_steal',
+    ])('%s queda bloqueado sin mutar ni emitir eventos', (name) => {
+        const before = carrotState();
+        const { state, handled, events } = applyCardEffectToState(before, { name, value: 5 }, 0);
+        expect(handled).toBe(true);
+        expect(events).toEqual([]);
+        expect(state).toEqual(before);
+    });
+
+    it('restore_ability bloqueado no restaura, pero mantiene el 0 de curación', () => {
+        const before = { ...carrotState(), sealTurns: 2, currentHeal: 11, availableAbility: false };
+        const { state, handled, events } = applyCardEffectToState(before, { name: 'restore_ability' }, 0);
+        expect(handled).toBe(true);
+        expect(events).toEqual([]);
+        expect(state.sealTurns).toBe(2);
+        expect(state.availableAbility).toBe(false);
+        expect(state.currentHeal).toBe(0);
+    });
+
+    it('las cartas heal siguen curando (exención RF05)', () => {
+        const { state, handled } = applyCardEffectToState(carrotState(), { name: 'heal', value: 7 }, 7);
+        expect(handled).toBe(true);
+        expect(state.currentHeal).toBe(7);
+    });
+});
+
 describe('resolveSealExpiry', () => {
     it('habilidad usada antes del sello sigue usada al expirar (bug sello arcano)', () => {
         expect(resolveSealExpiry({

@@ -1,0 +1,4 @@
+# Normaliza a LF en el índice y en el árbol de trabajo.
+# Evita el ruido CRLF cuando conviven Git for Windows (autocrlf=true)
+# y el git de MSYS2 (autocrlf=false).
+* text=auto eol=lf

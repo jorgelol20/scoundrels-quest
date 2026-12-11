@@ -9,6 +9,8 @@
     height: 50cqh;
     margin-top: -10em;
     display: flex;
+    flex-direction: column;
+    align-items: center;
     justify-content: center;
     text-shadow: 1px 1px 2px black;
     
@@ -255,6 +257,9 @@
 .logs-container {
     width: 16cqw;
     max-width: 16cqw;
+    align-self: stretch;
+    min-height: 0;
+    max-height: 25em;
     display: flex;
     justify-content: center;
     align-items: start;
@@ -264,7 +269,7 @@
     border-radius: 5px;
     padding: 1cqw;
     padding-left: 0;
-    overflow-y: auto;
+    overflow-y: scroll;
 
     pre {
         color: var(--main-white);

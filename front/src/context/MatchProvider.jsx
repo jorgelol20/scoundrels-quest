@@ -16,7 +16,7 @@ import { advanceMission, isMissionCompleted } from "../game/missions.js";
 const matchContext = createContext();
 
 // Lista de efectos que pueden aplicarse a cartas enemigas
-const enemyCardEffectList = [
+export const enemyCardEffectList = [
     { 'name': 'poison', 'value': 3 },
     { 'name': 'antiheal', 'value': 1 },
     { 'name': 'weapon_breaker', 'value': true },
@@ -454,8 +454,28 @@ const MatchProvider = (props) => {
 
 
     /**
-     * Devuelve X cantidad de enemigos aleatorios 
-     * 
+     * Sortea el efecto especial de UN enemigo de la ronda dada con la
+     * fórmula vigente (misma que `addRandomEnemysToMatchDeck`): prob.
+     * `min(5 + (ronda - 1) * 5, 100)` y copia del catálogo
+     * `enemyCardEffectList`. Lo usa el modo admin (solo-dev) para que
+     * cada pendiente equivalga a una inserción natural; sin efecto
+     * devuelve `{ especial: false, efectos: null }`.
+     *
+     * @param {number} [round] ronda 1-based
+     * @returns {{especial: boolean, efectos: object|null}}
+     */
+    const rollEnemyEffectForRound = (round = 1) => {
+        const effectProbability = Math.min(5 + (round - 1) * 5, 100);
+        if (Math.random() * 100 >= effectProbability) {
+            return { especial: false, efectos: null };
+        }
+        const randomEffectIndex = Math.floor(Math.random() * enemyCardEffectList.length);
+        return { especial: true, efectos: { ...enemyCardEffectList[randomEffectIndex] } };
+    };
+
+    /**
+     * Devuelve X cantidad de enemigos aleatorios
+     *
      * @param {int} quantity Cantidad de cartas
      * @param {int} round Ronda (de esto dependerá el `nivel` de la carta)
      * @returns {Card|undefined}
@@ -600,6 +620,19 @@ const MatchProvider = (props) => {
         }
         return null;
     }
+
+    /**
+     * Elige al azar un código de Boss de la pool cerrada (spec 005 T5).
+     * El azar vive en el adaptador; la pura solo emite el evento `drawBoss`.
+     * @param {string[]} pool códigos candidatos (`BOSS_DRAW_POOL`)
+     * @returns {string|null} código elegido o null si la pool está vacía
+     */
+    const drawBossCode = (pool) => {
+        if (!Array.isArray(pool) || pool.length === 0) {
+            return null;
+        }
+        return pool[Math.floor(Math.random() * pool.length)] ?? null;
+    };
 
     const getHairball = () => {
         const power = 7;
@@ -804,9 +837,11 @@ const MatchProvider = (props) => {
     const exports = {
         gameLoading,
         baseDeck,
+        cards,
         matchDeck,
         character,
         activeModifiers,
+        availableModifiers,
         availableCharacters,
         isLoadingCharacter,
         newAchievements,
@@ -824,8 +859,10 @@ const MatchProvider = (props) => {
         setGameLoading,
         addEnemysToMatchDeck: addRandomEnemysToMatchDeck,
         addEnemyToMatchDeck,
+        rollEnemyEffect: rollEnemyEffectForRound,
         getHealItem,
         getRandomMiniboss,
+        drawBossCode,
         getHairball,
         getCustomSlime,
         updateActualGame,

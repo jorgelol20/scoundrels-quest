@@ -18,7 +18,7 @@ const MatchPage = () => {
     const { t, i18n } = useTranslation('profile');
     const { t: tMatch } = useTranslation('match');
     const { getMatchById, isLoading: matchLoading } = useMatch();
-    const { user, isLoading: userLoading, isError, comment, commentError, isCommenting } = useUser();
+    const { user, isLoading: userLoading, isError, error, comment, commentError, isCommenting } = useUser();
     const { matchId } = useParams();
     const [isGettingMatch, setIsGettingMatch] = useState(true)
     const [isLoadingComments, setIsLoadingComments] = useState(false)
@@ -34,15 +34,11 @@ const MatchPage = () => {
         if (user == undefined && !userLoading) {
             navigate('/login');
         }
-        if (isError) {
-            if (error.response?.status === 401) {
-                localStorage.removeItem('auth_token');
-                navigate('/login');
-            } else {
-                return <p>{t('serverError')}</p>
-            }
+        if (isError && error?.response?.status === 401) {
+            localStorage.removeItem('auth_token');
+            navigate('/login');
         }
-    }, [userLoading])
+    }, [user, userLoading, isError, error, navigate])
 
     const requestMatch = async () => {
         const tempMatch = await getMatchById(matchId);

@@ -233,6 +233,59 @@ option:active{
     }
 }
 
+/* Panel admin solo-dev (spec 003 RF-9): fondo opaco propio para que el
+   texto sea legible sobre el tablero en ambos themes (claro/oscuro y
+   Halloween). Solo usa var(--...) ya sobrescritos por [data-theme]. */
+.admin-match-panel {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: 1000;
+    max-height: 90vh;
+    overflow-y: auto;
+    min-width: 16rem;
+    max-width: 22rem;
+    padding: 1rem;
+    opacity: 1;
+    background-color: var(--main-black);
+    color: var(--main-white);
+    border: 2px solid var(--main-gold);
+    border-radius: 8px;
+    text-shadow: none;
+}
+
+.admin-match-panel section {
+    margin-bottom: 1rem;
+}
+
+.admin-match-panel h2,
+.admin-match-panel h3 {
+    color: var(--main-gold);
+    text-shadow: none;
+    margin: 0 0 0.5rem 0;
+}
+
+.admin-match-panel label {
+    color: var(--main-white);
+    text-shadow: none;
+}
+
+.admin-match-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.admin-match-badge {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    background-color: var(--main-gold);
+    color: var(--main-black);
+    text-shadow: none;
+    font-size: 0.9em;
+}
 /* Tema estacional Halloween (1-31 oct o forzado desde Ajustes).
    Solo sobrescribe variables: toda la app usa var(--...) y GamePage
    hereda lo que no tenga hardcodeado. */

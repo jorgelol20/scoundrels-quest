@@ -1,0 +1,11 @@
+# Tasks — Apertura guiada de la primera partida (007)
+
+- [x] T1 — Pura: mazo y pasos de la apertura. Archivo: `front/src/game/guidedOpening.js`; símbolos: `buildGuidedOpeningDeck`, `isGuidedCardAllowed`, `advanceGuidedStep`, `nextGuidedStepAfterHand`, `isGuidedFreeStep`, `guidedStepTip`. Leer spec: RF01–RF05. Aceptación: 7 cartas en orden, sin duplicar/perder, fallback si falta alguna. Test: `front/src/game/__tests__/guidedOpening.test.js`.
+  - Nota T1: 10 tests (orden de manos, integridad, fallback, pasos y avisos).
+- [x] T2 — Estado: apertura pendiente/completada. Archivo: `front/src/context/SettingsProvider.jsx`; símbolos: `guidedOpeningPending`, `completeGuidedOpening`, `resetTips`. Leer spec: RF07/RF08/RF10. Aceptación: `sq_guided_opening_done`, compatibilidad con consejos vistos y reinicio. Test: `pnpm test`.
+- [x] T3 — Adaptador: inyección del mazo guiado. Archivo: `GamePage.jsx`; símbolo: `startNewRound`. Leer spec: RF01/RF02. Aceptación: ronda 0 con apertura pendiente y consejos activos; fallback sin bloqueo. Test: `pnpm test`.
+- [x] T4 — Adaptador: bloqueo y avance de pasos. Archivo: `GamePage.jsx`; símbolos: `processCardAction`, `fillRoom`, `scape`, `handleUseAbility`. Leer spec: RF03–RF06. Aceptación: solo la carta del paso, aviso al bloquear, avance al jugar/repartir, liberación al completar. Test: `pnpm test`.
+- [x] T5 — Vista/i18n: avisos y nota de ajustes. Archivos: `GameTips` (sin cambios), `SettingsPanel.jsx`, `SettingsPage.css`, `locales/{es,en}/{game,settings}.json`. Leer spec: RF09. Aceptación: avisos es/en y nota de reinicio. Test: `pnpm test`.
+- [x] T6 — Vista: foco visual. Archivos: `GuidedSpotlight.jsx` + CSS, `Card.jsx` (`getScreenRect`), `GamePage.jsx` (efecto y render), `game/guidedOpening.js` (`guidedTargetCard`). Leer spec: RF11. Aceptación: oscurece el resto, resalta la carta del paso y no intercepta clics. Test: `guidedOpening.test.js` + `pnpm test`.
+- [x] T7 — Verificación final: `pnpm test`, `vite build`, `node scripts/check-rules.mjs --base=<ref>` y `MEMORY.md`. Aceptación: verde y sin ERROR nuevo.
+  - Nota T7: `pnpm test` 58/629; `vite build` correcto; `check-rules` (PATH de ERR03) mantiene los 3 ERROR preexistentes y avisos de ficheros protegidos, sin hallazgos nuevos de 007.

@@ -14,6 +14,7 @@ return [
 
     // Eliminaciones
     'carta_deleted' => 'Carta eliminada',
+    'boss_deleted' => 'Jefe eliminado',
     'habilidad_deleted' => 'Habilidad eliminada',
     'modificador_deleted' => 'Modificador eliminado',
     'personaje_deleted' => 'Personaje eliminado',

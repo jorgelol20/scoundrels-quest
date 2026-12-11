@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BossController as BossApiController;
 use App\Http\Controllers\Api\CartaController;
 use App\Http\Controllers\Api\ComentarioReporteBugController as ComentarioReporteBugApiController;
 use App\Http\Controllers\Api\NotificacionController as NotificacionApiController;
@@ -168,6 +169,17 @@ Route::apiResource('/habilidades', HabilidadApiController::class)
     ->only(['store', 'update', 'destroy'])
     ->middleware(['auth:sanctum', 'admin'])
     ->names('api.habilidades');
+
+// Controlador Bosses: entidad independiente (no Carta), mismo patrón que
+// el resto de contenido del juego (lectura pública, escritura solo admin).
+Route::apiResource('/bosses', BossApiController::class)
+    ->only(['index', 'show'])
+    ->middleware('locale')
+    ->names('api.bosses');
+Route::apiResource('/bosses', BossApiController::class)
+    ->only(['store', 'update', 'destroy'])
+    ->middleware(['auth:sanctum', 'admin'])
+    ->names('api.bosses');
 
 // Controlador Logros (solo lectura: el controlador no expone escritura).
 Route::apiResource('/logros', LogrosApiController::class)
