@@ -1,0 +1,5 @@
+# El contenedor web crea este symlink; en Windows puede ser un reparse point roto.
+src/public/storage
+
+# Dependencias que se instalan dentro de la imagen.
+src/vendor
