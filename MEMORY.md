@@ -26,6 +26,7 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
 - No meter `Math.random`/`setTimeout` crudo en `game/` ni texto hardcodeado en JSX (rompe paridad i18n).
 - Fin de línea: `.gitattributes` fija LF (`* text=auto eol=lf`); Git for Windows usa `core.autocrlf=true` y el git de MSYS2 no, y eso genera ruido CRLF si se mezclan.
 - check-rules en Windows: anteponer `C:\Program Files\Git\cmd` al PATH (ERR03); con eso corre y deja solo los 3 ERROR preexistentes.
+- Prod: el volumen `app_storage` tapa `storage/app/public`; los assets estáticos se copian desde `/opt/static-storage` en el entrypoint PHP (sin pisar subidas).
 ## Próximos pasos
 - (pendiente)
 - 004-T3 (2026-10-07): `resolveRoundTenVictory` puro en `game/bosses.js` + rama de victoria en el efecto de mazo agotado (`GamePage.jsx`, reutiliza `saveAuto`; sin POST directo ni claves i18n nuevas); `bosses.roundten.test.js` (9 tests). `pnpm test` verde (50 ficheros/515 tests).

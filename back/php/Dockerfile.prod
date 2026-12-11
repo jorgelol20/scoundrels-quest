@@ -22,6 +22,16 @@ RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-in
 
 # Código de la aplicación (en dev venía por bind mount; aquí va dentro de la imagen)
 COPY src/ ./
+
+# Assets estáticos del juego: se guardan fuera de /var/www/storage porque el
+# volumen de producción tapa esa ruta. El entrypoint los vuelca en el volumen.
+RUN mkdir -p /opt/static-storage \
+    && for dir in cartas personajes bosses modificadores habilidades logros; do \
+         if [ -d "storage/app/public/$dir" ]; then \
+           cp -a "storage/app/public/$dir" "/opt/static-storage/"; \
+         fi; \
+       done
+
 RUN composer dump-autoload --optimize --no-dev --no-scripts
 
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

@@ -1,0 +1,7 @@
+# El contenedor web crea este symlink; en Windows puede ser un reparse point roto.
+back/src/public/storage
+
+# Se generan dentro de la imagen / no hacen falta en el contexto.
+front/node_modules
+front/dist
+back/src/vendor
