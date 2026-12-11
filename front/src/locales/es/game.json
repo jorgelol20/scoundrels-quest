@@ -1,6 +1,47 @@
 {
   "exitTitle": "Advertencia",
   "exitMessage": "Si sales, la partida contará como derrota.",
+  "exitAdminChoiceMessage": "Usaste el modo admin: elige cómo guardar la salida.",
+  "exitSaveVictory": "Guardar como victoria",
+  "exitSaveDefeat": "Guardar como derrota",
+  "tips": {
+    "label": "Consejo",
+    "dismiss": "Entendido",
+    "hand": "Elige 3 de las 4 cartas. La que dejes se queda para la siguiente mano.",
+    "weapon": "Arrastra un Diamante a la zona de equipo para atacar sin recibir daño.",
+    "enemy": "Ataca con el arma si su valor alcanza; si no, recibirás daño.",
+    "heal": "Los Corazones te curan. Úsalos antes de quedarte sin vida.",
+    "flee": "Puedes huir una vez por mano: las cartas vuelven al mazo.",
+    "ability": "Tu habilidad se usa una vez por ronda. Pulsa HABILIDAD cuando la necesites.",
+    "shop": "En la tienda puedes comprar armas y curaciones con el oro de la ronda.",
+    "miniboss": "Un miniboss ha aparecido. Tiene reglas propias: lee su efecto.",
+    "boss": "El jefe contraataca cada mano. Ataca enemigos con el arma para dañarlo.",
+    "modifier": "Elige un modificador: cambia las reglas de esta partida.",
+    "guidedEquip5": "Arrastra (o pulsa) el Diamante 5 para equiparlo.",
+    "guidedAttack3": "Ataca a la Pica 3 con el arma.",
+    "guidedFree1": "Bien. Elige una carta más para terminar la mano.",
+    "guidedEquip7": "Ahora cambia a un arma mejor: arrastra (o pulsa) el Diamante 7.",
+    "guidedAttack6": "Ataca a la Pica 6 con el arma.",
+    "guidedFree2": "Ya conoces lo básico. Termina la mano como quieras."
+  },
+  "boss": {
+    "title": "Jefe",
+    "hp": "{{current}} / {{max}}",
+    "hpLabel": "Vida del jefe",
+    "spriteAlt": "Jefe",
+    "names": {
+      "rey_lich": "Rey Lich",
+      "dracula": "Drácula",
+      "zombie_putrefacto": "Zombie putrefacto",
+      "rey_conejo_asesino": "Rey conejo asesino"
+    },
+    "effects": {
+      "rey_lich": "Plaga de la muerte: cada 5 manos pierdes 2 de vida máxima; huir retrasa la recuperación una mano más.",
+      "dracula": "Vampirismo: con arma menor que 7 te roba hasta 3 de vida; cada 5 manos derrota a un enemigo al azar y se cura su valor.",
+      "zombie_putrefacto": "Corrosión: cada 5 manos te aplica 1 de veneno; tus curaciones valen 2 menos.",
+      "rey_conejo_asesino": "Sed de zanahorias: bloquea curaciones, restauración de habilidades y reducción de daño salvo las cartas de curación; el Vampiro conserva su robo de vida."
+    }
+  },
   "hud": {
     "streak": "Racha {{a}}/{{b}}",
     "round": "RONDA {{current}}/{{total}}",
@@ -208,6 +249,15 @@
     "crit": "¡Crítico! Multiplicador de {{multiplier}}",
     "guardianAngel": "Tu ángel guardián te ha salvado la vida.",
     "combatDamage": "{{valor}} de {{palo}} te ha hecho {{dmg}} de daño.",
+    "bossCounterattack": "El jefe contraataca y te inflige {{damage}} de daño.",
+    "bossVictory": "¡Has derrotado al jefe! La partida termina en victoria.",
+    "bossDefeat": "El jefe te ha derrotado.",
+    "bossLichPlague": "La Plaga de la muerte te quita {{amount}} de vida máxima.",
+    "bossLichFlee": "La Plaga de la muerte retrasa tu recuperación {{amount}} mano más.",
+    "bossDraculaSteal": "Drácula te roba {{amount}} de vida.",
+    "bossDraculaFeast": "Drácula devora a un enemigo y se cura {{amount}} de vida.",
+    "bossZombiePoison": "La Corrosión te envenena ({{amount}}).",
+    "bossZombieHeal": "La Corrosión reduce tu curación en {{amount}}.",
     "forgeFail": "El hierro se ha arruinado: no se ha forjado ninguna arma.",
     "forged": "Has forjado una nueva arma con valor {{valor}}.",
     "facedMiniboss": "¡Te enfrentaste a {{valor}} !",
@@ -229,10 +279,63 @@
     "spiderWeb": "Una telaraña te envuelve: no podrás huir durante 3 turnos.",
     "spiderPartsLeft": "Partes de la Araña gigante restantes: {{left}}.",
     "spiderDefeated": "¡Has derrotado a la Araña gigante!",
-    "fairyKingDefeated": "¡Has derrotado al Rey hada!"
+    "fairyKingDefeated": "¡Has derrotado al Rey hada!",
+    "adminGoldSet": "Modo admin: oro fijado en {{amount}}.",
+    "guidedBlocked": "Primero completa el paso del tutorial."
   },
   "tooltip": {
     "turns": "Turnos: {{count}}",
     "value": "Valor: {{value}}"
+  },
+  "admin": {
+    "title": "Modo admin (dev)",
+    "close": "Cerrar",
+    "badge": "Partida manipulada (dev)",
+    "round": {
+      "title": "Ronda",
+      "label": "Ronda:",
+      "apply": "Fijar ronda"
+    },
+    "spawn": {
+      "title": "Aparecer carta",
+      "cardLabel": "Carta:",
+      "destinationLabel": "Destino:",
+      "hand": "Mano actual",
+      "deck": "Mazo",
+      "apply": "Hacer aparecer",
+      "empty": "Sin cartas"
+    },
+    "modifier": {
+      "title": "Modificador",
+      "label": "Modificador:",
+      "apply": "Aplicar",
+      "empty": "Sin modificadores"
+    },
+    "character": {
+      "title": "Personaje",
+      "label": "Personaje:",
+      "apply": "Cambiar",
+      "empty": "Sin personajes"
+    },
+    "boss": {
+      "title": "Boss",
+      "label": "Boss:",
+      "apply": "Arrancar encuentro",
+      "empty": "Sin catálogo de bosses"
+    },
+    "noDamage": {
+      "title": "Daño",
+      "enable": "Desactivar daño",
+      "disable": "Reactivar daño"
+    },
+    "shop": {
+      "title": "Tienda",
+      "apply": "Abrir tienda"
+    },
+    "gold": {
+      "title": "Oro",
+      "label": "Oro:",
+      "apply": "Fijar oro"
+    }
   }
 }

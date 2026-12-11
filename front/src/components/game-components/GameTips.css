@@ -1,0 +1,69 @@
+.game-tip {
+    position: fixed;
+    left: 1rem;
+    bottom: 5.5rem;
+    z-index: 1002;
+
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+
+    max-width: min(30rem, calc(100vw - 2rem));
+    padding: 0.9rem 1rem;
+
+    background-color: var(--main-color);
+    color: var(--main-white);
+    border: 2px solid var(--main-orange);
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.game-tip-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.game-tip-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--main-orange);
+}
+
+.game-tip p {
+    margin: 0;
+    color: var(--main-white);
+    font-size: 0.85rem;
+    line-height: 1.35;
+}
+
+.game-tip-dismiss {
+    flex-shrink: 0;
+    width: auto;
+    height: auto;
+    padding: 0.35rem 0.6rem;
+
+    /* Misma estética que el resto de botones de la web. */
+    background-color: var(--second-color-light);
+    color: var(--main-gold);
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.game-tip-dismiss:focus-visible {
+    outline: 2px solid var(--main-white);
+    outline-offset: 2px;
+}
+
+@media (max-width: 650px) {
+    .game-tip {
+        left: 0.5rem;
+        right: 0.5rem;
+        bottom: 4.5rem;
+        max-width: none;
+    }
+}

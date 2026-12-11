@@ -9,53 +9,52 @@ Eres un analista de producto/ingeniería. Tu tarea es redactar una **spec** (NO 
 
 ## Documentos rectores del proyecto
 
-Lee estos cuatro ficheros ANTES de redactar. Cada uno tiene un papel distinto:
+La constitución (`docs/constitution.md`) y `AGENTS.md` ya están en tu contexto: no los releas.
+Lee con la herramienta `read`:
 
-1. **SCOUNDRELSQUEST.md**: fuente de la verdad. Define qué es el producto y cómo es hoy. Si algo contradice a este documento, este documento gana.
-2. **docs/constitution.md**: fuente de qué se puede hacer. Marca los límites. Si la idea los viola, no la especifiques tal cual.
-3. **AGENTS.md**: cómo se debe hacer. Convenciones, stack y forma de trabajar. Úsalo para que los requisitos no choquen con ellas.
-4. **MEMORY.md**: estado actual del proyecto y decisiones previas. Úsalo para no duplicar ni contradecir trabajo ya hecho.
+1. **`SCOUNDRELSQUEST.md`** (es solo el índice, ~30 líneas). Las mecánicas están en `docs/spec/`:
+   fuente de la verdad; si algo contradice a esa spec, la spec gana. Lee SOLO las secciones del tema,
+   como indica el índice (archivos grandes: `grep` + `read` con offset/límite; nunca enteros).
+2. **`MEMORY.md`**: estado actual y decisiones previas. Úsalo para no duplicar ni contradecir trabajo hecho.
 
-@SCOUNDRELSQUEST.md
-@docs/constitution.md
-@AGENTS.md
-@MEMORY.md
+La constitución marca qué se puede hacer (si la idea la viola, no la especifiques tal cual) y
+`AGENTS.md` cómo se debe hacer (convenciones, stack, forma de trabajar).
 
 ## Contexto adicional
 
-Specs existentes:
-!`ls specs 2>/dev/null || echo "(no hay carpeta specs todavía)"`
-
-Estructura del repo (2 niveles):
-!`find . -maxdepth 2 -not -path '*/node_modules*' -not -path '*/.git*' | head -60`
+Lista las specs existentes con `glob` sobre `specs/*`. Si no hay carpeta, esta será la 001.
+No explores la estructura del repo salvo que haga falta; `AGENTS.md` ya la describe.
 
 ## Pasos
 
-1. **Numeración:** usa el siguiente número de 3 dígitos según `specs/` (001 si no hay ninguno). Carpeta: `specs/NNN-slug-en-kebab-case/` con `spec.md`, `plan.md` y `tasks.md` (tareas T1, T2… pequeñas, por capas).
-2. **Alineación:** antes de escribir, comprueba la idea contra los cuatro documentos:
-   - ¿Encaja con SCOUNDRELSQUEST.md (no lo contradice ni duplica algo ya existente)?
-   - ¿Está permitida por docs/constitution.md?
-   - ¿Es coherente con las convenciones de AGENTS.md?
-3. **Conflictos:** si la idea choca con alguno, NO resuelvas el conflicto por tu cuenta. Redacta la spec con la parte que sí encaja y registra el choque en "Dudas abiertas" citando el documento y la sección afectada.
+1. **Numeración:** usa el siguiente número de 3 dígitos según `specs/` (001 si no hay ninguno). Carpeta: `specs/NNN-slug-en-kebab-case/` con `spec.md`, `plan.md` y `tasks.md`.
+   `tasks.md`: `- [ ] T1`, T2… pequeñas, por capas; cada una con archivos, **secciones de la spec que debe leer el implementer** (`§archivo/entrada`), criterio de aceptación y test esperado.
+2. **Alineación:** antes de escribir, comprueba la idea contra los documentos:
+   - ¿Encaja con `docs/spec/` (no lo contradice ni duplica algo ya existente)?
+   - ¿Está permitida por la constitución?
+   - ¿Es coherente con las convenciones de `AGENTS.md`?
+3. **Conflictos:** si la idea choca con alguno, NO resuelvas el conflicto por tu cuenta. Redacta la spec con la parte que sí encaja y registra el choque en "Dudas abiertas" citando el archivo y la sección afectada.
 4. **Exploración:** lee código relacionado solo si hace falta. No leas más de lo necesario.
 5. **Redacción:** rellena la plantilla en español, con los encabezados exactos y en el mismo orden.
-6. **Dudas:** lo que no se pueda deducir de la idea, del código ni de los documentos rectores va en "Dudas abiertas" como `- [NECESITA ACLARACIÓN] <duda concreta>`. No inventes.
+6. **Dudas:** lo que no se pueda deducir de la idea, del código ni de los documentos va en "Dudas abiertas" como `- [NECESITA ACLARACIÓN] <duda concreta>`. No inventes.
 7. **Guardado:** escribe `spec.md`, `plan.md` y `tasks.md` en la carpeta y termina con un resumen de 3-5 líneas: ruta, nº de RF/tareas, conflictos con los documentos rectores (si los hay) y dudas más importantes.
 
 ## Reglas de calidad
 
 - Los RF usan EARS y son verificables (se podría escribir un test a partir de cada uno). Usa solo los patrones que apliquen.
 - Numera historias (H1, H2...) y requisitos (RF-1, RF-2...) consecutivamente.
-- Usa el vocabulario y los nombres de SCOUNDRELSQUEST.md; no introduzcas términos nuevos para conceptos que ya existen.
+- Cada RF cita la sección que lo sustenta (`§archivo/entrada`, p. ej. `§07-tienda`). La spec empieza con la línea `Secciones afectadas`.
+- Usa el vocabulario y los nombres de `docs/spec/`; no introduzcas términos nuevos para conceptos que ya existen.
 - "Requisitos no funcionales": solo los que apliquen; si ninguno, "Ninguno relevante". Incluye aquí las restricciones de la constitución que afecten a esta funcionalidad.
 - "Fuera de alcance": explícito, para frenar que el agente se extienda al implementar.
 - Sé conciso. No rellenes con texto genérico.
-- No modifiques ningún otro fichero.
+- No modifiques ningún otro fichero (solo escribes en `specs/`; `docs/spec/` solo lo cambia el usuario).
 
 ## Plantilla
 
 ```md
 # Spec NNN — <Nombre de la funcionalidad>
+Secciones afectadas: §archivo/entrada, §archivo/entrada
 ## Contexto y objetivo
 <Qué problema resuelve y por qué merece la pena. Un párrafo.>
 ## Usuarios / actores
@@ -63,7 +62,7 @@ Estructura del repo (2 niveles):
 ## Historias de usuario
 - H1: Como <rol> quiero <acción> para <beneficio>.
 ## Requisitos funcionales (criterios de aceptación en EARS)
-- RF-1: CUANDO <evento>, EL SISTEMA <respuesta> (salida/resultado esperado).
+- RF-1: CUANDO <evento>, EL SISTEMA <respuesta> (salida/resultado esperado). [§archivo/entrada]
 - RF-2: SI <condición no deseada>, ENTONCES EL SISTEMA <respuesta>.
 - RF-3: MIENTRAS <estado>, EL SISTEMA <respuesta>.
 - RF-4: EL SISTEMA <comportamiento permanente>.

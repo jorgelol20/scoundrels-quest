@@ -5,9 +5,17 @@
   "showLogs": "Show in-match logs",
   "back": "Back",
   "language": "Language",
+  "languageEs": "Spanish",
+  "languageEn": "English",
   "languageHelp": "Applies instantly and is saved in this browser.",
   "theme": "Theme",
   "themeAuto": "Automatic",
   "themeHalloween": "Halloween",
-  "themeDefault": "Normal"
+  "themeDefault": "Normal",
+  "title": "Settings",
+  "close": "Close",
+  "tutorial": "Tutorial",
+  "tipsEnabled": "Show in-match tips",
+  "resetTutorial": "Reset tutorial",
+  "tutorialHelp": "After resetting, your next new match will start with a guided opening."
 }

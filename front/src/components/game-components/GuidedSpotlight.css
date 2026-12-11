@@ -1,0 +1,47 @@
+.guided-spotlight {
+    position: fixed;
+    inset: 0;
+    z-index: 1001;
+    pointer-events: none;
+}
+
+.guided-spotlight-target {
+    position: absolute;
+    border: 3px solid var(--main-orange);
+    border-radius: 12px;
+    /* Oscurece todo lo que queda fuera del hueco. Estático: no se anima. */
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.68);
+    pointer-events: none;
+}
+
+/* Brillo pulsante pequeño: animar esto es mucho más barato que animar el
+   shadow gigante que oscurece la pantalla. */
+.guided-spotlight-target::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: 16px;
+    box-shadow: 0 0 16px 4px var(--main-orange);
+    animation: guidedSpotlightPulse 1.2s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes guidedSpotlightPulse {
+    0%,
+    100% {
+        opacity: 0.55;
+        box-shadow: 0 0 10px 2px var(--main-orange);
+    }
+
+    50% {
+        opacity: 1;
+        box-shadow: 0 0 24px 8px var(--main-orange);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .guided-spotlight-target::after {
+        animation: none;
+        opacity: 1;
+    }
+}

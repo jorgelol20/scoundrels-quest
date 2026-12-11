@@ -1,0 +1,75 @@
+/* Columna del Boss sobre el tablero (§09-bosses): fuera de `.game-container`,
+   el tamaño del tapete no se modifica. */
+.boss-zone {
+    position: relative;
+    z-index: 5;
+    width: 80%;
+    margin: 0.25rem 0 5em 0;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--main-red, #a00);
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.boss-zone-body {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+}
+
+/* Sprite + nombre apilados encima de la barra de vida. */
+.boss-zone-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.boss-zone-sprite {
+    display: block;
+    inline-size: 96px;
+    block-size: 96px;
+    object-fit: contain;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: none;
+}
+
+.boss-zone-title {
+    margin: 0;
+    font-size: 0.95rem;
+    text-align: center;
+    color: var(--main-white);
+}
+
+.boss-zone-barwrap {
+    inline-size: 100%;
+}
+
+.boss-zone-bar {
+    position: relative;
+    inline-size: 100%;
+    block-size: 20px;
+    border-radius: 10px;
+    overflow: clip;
+    background: var(--second-color-dark, #363030);
+}
+
+.boss-zone-fill {
+    block-size: 100%;
+    background: var(--main-red, #c0392b);
+    transition: width 0.2s ease;
+}
+
+.boss-zone-hp {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    font-size: 0.85rem;
+    color: var(--main-white, #fff);
+}

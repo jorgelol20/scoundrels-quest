@@ -219,7 +219,9 @@ export const useUser = () => {
             return data;
         },
         onSuccess: () => {
-            requestMatch(); // Refrescar lista
+            // Invalida la lista de partidas/comentarios (el detalle lo refresca
+            // `Comentario` al terminar la mutación).
+            queryClient.invalidateQueries({ queryKey: ['matches'] });
         }
     });
 
@@ -245,7 +247,10 @@ export const useUser = () => {
             return data;
         },
         onSuccess: () => {
-            requestMatch(); // Refrescar lista
+            // El avatar puede aparecer en el perfil, la lista de partidas y el
+            // ranking: invalida las cachés que lo consumen.
+            queryClient.invalidateQueries({ queryKey: ['authUser'] });
+            queryClient.invalidateQueries({ queryKey: ['matches'] });
         }
     });
 
@@ -280,7 +285,7 @@ export const useUser = () => {
     const markAsSeen = async (id) => {
         try {
             await api.patch(`/notificacion/${id}/vista`);
-            await getNotificaciones();
+            await getNotifications();
         } catch (error) {
             console.error("Error al marcar como vista:", error.response?.data?.message);
         }
@@ -289,7 +294,7 @@ export const useUser = () => {
     const markAllAsSeen = async () => {
         try {
             await api.patch(`/notificaciones/vista`);
-            await getNotificaciones();
+            await getNotifications();
         } catch (error) {
             console.error("Error al marcar como vistas:", error.response?.data?.message);
         }

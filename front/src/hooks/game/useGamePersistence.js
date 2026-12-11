@@ -50,6 +50,12 @@ export const useGamePersistence = ({
         gameSavedRef.current = false;
     }, []);
 
+    /**
+     * Spec 003 T7/RF-8: indica si el guardado único ya se consumió, para
+     * que el `keepalive` de recarga/cierre no duplique un guardado manual.
+     */
+    const wasSaved = useCallback(() => gameSavedRef.current, []);
+
     /** La partida realmente empezó: hay usuario, personaje y rondas. */
     const hasActiveGame = useCallback(() => (
         Boolean(userRef.current?.id && characterRef.current && roundsRef.current > 0)
@@ -68,8 +74,11 @@ export const useGamePersistence = ({
      * Guardado único con bandera. Devuelve la promesa del guardado o null
      * si estaba bloqueado (ya guardado o sin usuario).
      * `victory`/`defeated` por defecto salen del mirror (sitio unmount).
+     * `rounds` opcional: si se pasa, se registra ese valor en lugar del
+     * espejo (T10 Boss: derrota durante el encuentro con ronda fija 10);
+     * sin él se conserva el comportamiento (espejo de rondas).
      */
-    const saveExit = useCallback(({ time, gold, healed, defeated, victory, reason }) => {
+    const saveExit = useCallback(({ time, gold, healed, defeated, victory, rounds, reason }) => {
         if (gameSavedRef.current || !userRef.current?.id) {
             return null;
         }
@@ -80,7 +89,7 @@ export const useGamePersistence = ({
             userRef.current.id,
             time,
             victory ?? gameWinRef.current,
-            roundsRef.current,
+            rounds ?? roundsRef.current,
             gold,
             healed,
             defeated ?? enemysDefeatedRef.current
@@ -94,9 +103,11 @@ export const useGamePersistence = ({
      * Guardado automático al apagarse el timer. Distingue continuada
      * (updateActualGame con victoria true) de normal (endGame).
      * No guarda si rounds es 0 (partida sin empezar).
+     * `rounds` opcional: override del espejo (T10 Boss: ronda fija 10).
      */
-    const saveAuto = useCallback(({ time, gold, healed, defeated, continuedGame, reason = 'auto' }) => {
-        if (roundsRef.current <= 0) {
+    const saveAuto = useCallback(({ time, gold, healed, defeated, continuedGame, rounds, reason = 'auto' }) => {
+        const savedRounds = rounds ?? roundsRef.current;
+        if (savedRounds <= 0) {
             return null;
         }
         if (gameSavedRef.current || !userRef.current?.id) {
@@ -107,7 +118,7 @@ export const useGamePersistence = ({
             userRef.current.id,
             time,
             continuedGame ? true : gameWinRef.current,
-            roundsRef.current,
+            savedRounds,
             gold,
             healed,
             defeated ?? enemysDefeatedRef.current,
@@ -130,5 +141,5 @@ export const useGamePersistence = ({
         return Promise.resolve(savePromise).catch((saveError) => logSaveError('manual', saveError));
     }, [logSaveError]);
 
-    return { resetSaveFlag, hasActiveGame, hasCharacter, saveExit, saveAuto, saveManual };
+    return { resetSaveFlag, wasSaved, hasActiveGame, hasCharacter, saveExit, saveAuto, saveManual };
 };

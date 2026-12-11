@@ -125,6 +125,48 @@ input[type="range"]:focus::-webkit-slider-thumb {
 input[type="range"]:hover::-webkit-slider-thumb {
     filter: brightness(1.2);
 }
+
+.tutorial-setting {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.tutorial-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    color: var(--main-white);
+    cursor: pointer;
+}
+
+.tutorial-reset {
+    align-self: flex-start;
+    width: auto;
+    height: auto;
+    padding: 0.35rem 0.7rem;
+
+    /* Misma estética que el resto de botones de la web. */
+    background-color: var(--second-color-light);
+    color: var(--main-gold);
+    border-radius: 6px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.tutorial-reset:focus-visible {
+    outline: 2px solid var(--main-white);
+    outline-offset: 2px;
+}
+
+.tutorial-help {
+    margin: 0;
+    font-size: 0.75rem;
+    opacity: 0.9;
+}
 @media (max-width: 1080px) {
     .muteButton{
     width: 2em;

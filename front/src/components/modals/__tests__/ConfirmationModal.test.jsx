@@ -58,4 +58,27 @@ describe('ConfirmationModal', () => {
         const { container } = render(<ConfirmationModal {...baseProps({ isOpen: false })} />);
         expect(container.innerHTML).toBe('');
     });
+
+    it('sin opción alternativa solo muestra confirmar (T7)', async () => {
+        await i18n.changeLanguage('es');
+        render(<ConfirmationModal {...baseProps()} />);
+        expect(screen.queryByText('Guardar como victoria')).toBeNull();
+    });
+
+    it('con opción alternativa ofrece victoria y respeta cada elección (T7)', async () => {
+        await i18n.changeLanguage('es');
+        const props = baseProps({
+            confirmLabel: 'Guardar como derrota',
+            altConfirmLabel: 'Guardar como victoria',
+            onAltConfirm: vi.fn(),
+        });
+        render(<ConfirmationModal {...props} />);
+        fireEvent.click(screen.getByText('Guardar como derrota'));
+        expect(props.onConfirm).toHaveBeenCalledTimes(1);
+        expect(props.onAltConfirm).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByText('Guardar como victoria'));
+        expect(props.onAltConfirm).toHaveBeenCalledTimes(1);
+        // Ambas opciones cierran el modal
+        expect(props.onClose).toHaveBeenCalledTimes(2);
+    });
 });

@@ -126,4 +126,36 @@ describe('useGamePersistence', () => {
         });
         expect(params.endGame).toHaveBeenCalledTimes(1);
     });
+
+    it('saveAuto acepta override de rondas (T10 Boss: derrota con ronda fija 10)', async () => {
+        const params = baseParams({ rounds: 20 });
+        const { result } = renderHook(() => useGamePersistence(params));
+        await act(async () => {
+            await result.current.saveAuto({ ...stats, continuedGame: false, rounds: 10 });
+        });
+        expect(params.endGame).toHaveBeenCalledWith(7, 100, false, 10, 20, 5, 10);
+    });
+
+    it('saveExit acepta override de rondas y sin él usa el espejo', async () => {
+        const params = baseParams({ rounds: 20 });
+        const { result } = renderHook(() => useGamePersistence(params));
+        await act(async () => {
+            await result.current.saveExit({ ...stats, victory: false, rounds: 10, reason: 'boss' });
+        });
+        expect(params.endGame).toHaveBeenCalledWith(7, 100, false, 10, 20, 5, 10);
+    });
+
+    it('wasSaved refleja la bandera (T7: el keepalive no duplica)', async () => {
+        const params = baseParams();
+        const { result } = renderHook(() => useGamePersistence(params));
+        expect(result.current.wasSaved()).toBe(false);
+        await act(async () => {
+            await result.current.saveExit({ ...stats, victory: false, reason: 'modal' });
+        });
+        expect(result.current.wasSaved()).toBe(true);
+        act(() => {
+            result.current.resetSaveFlag();
+        });
+        expect(result.current.wasSaved()).toBe(false);
+    });
 });

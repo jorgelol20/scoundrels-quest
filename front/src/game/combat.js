@@ -134,12 +134,18 @@ export const resolveDeath = ({ health, dmg, revive, reviveHealth, lifeward }) =>
 
 /**
  * Robo de vida con arma (healthSteal o vampiro).
+ * `carrotCraze` (spec 005 RF05/RF06) bloquea el robo que no sea del Vampiro;
+ * la exención del personaje se mantiene.
  * @returns {number} vida a robar (0 si no aplica)
  */
 export const calcWeaponLifesteal = ({
     antiheal, healthSteal, isVampire, enemyValor, weaponDmg, userExtraDmg, maxHealthSteal,
+    carrotCraze = false,
 }) => {
     if (antiheal) {
+        return 0;
+    }
+    if (carrotCraze && !isVampire) {
         return 0;
     }
     if ((healthSteal || isVampire) && enemyValor < (weaponDmg + (isVampire ? userExtraDmg : 0))) {
@@ -150,10 +156,16 @@ export const calcWeaponLifesteal = ({
 
 /**
  * Robo de vida desarmado (solo vampiro).
+ * `carrotCraze` no afecta a la exención del Vampiro (spec 005 RF06).
  * @returns {number} vida a robar (0 si no aplica)
  */
-export const calcBarehandLifesteal = ({ antiheal, isVampire, enemyValor, finalUserDmg, maxHealthSteal }) => {
+export const calcBarehandLifesteal = ({
+    antiheal, isVampire, enemyValor, finalUserDmg, maxHealthSteal, carrotCraze = false,
+}) => {
     if (antiheal) {
+        return 0;
+    }
+    if (carrotCraze && !isVampire) {
         return 0;
     }
     if (isVampire && enemyValor < finalUserDmg) {

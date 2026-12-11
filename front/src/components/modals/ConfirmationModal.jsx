@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
  * Modal genérico de confirmación (textos vía i18n `modals:confirmation`).
  * Diálogo accesible: `role="dialog"`, `aria-modal` y cierre con `Escape`.
  */
-const ConfirmationModal = ({ isOpen, onClose, onConfirm, title, message }) => {
+const ConfirmationModal = ({ isOpen, onClose, onConfirm, title, message, confirmLabel, altConfirmLabel, onAltConfirm }) => {
     const { t } = useTranslation('modals');
 
     useEffect(() => {
@@ -25,6 +25,16 @@ const ConfirmationModal = ({ isOpen, onClose, onConfirm, title, message }) => {
     const handleConfirmClick = () => {
         onConfirm();
         onClose();   
+    };
+
+    // Spec 003 T7/RF-8: segunda opción de guardado (p. ej. victoria frente
+    // a derrota tras usar el modo admin). Solo aparece si se pasa etiqueta
+    // y manejador; los textos los aporta quien lo usa (sin hardcodeo).
+    const showAltConfirm = typeof altConfirmLabel === 'string' && typeof onAltConfirm === 'function';
+
+    const handleAltConfirmClick = () => {
+        onAltConfirm();
+        onClose();
     };
 
     return (
@@ -51,8 +61,16 @@ const ConfirmationModal = ({ isOpen, onClose, onConfirm, title, message }) => {
                         onClick={handleConfirmClick}
                         className="confirm-button"
                     >
-                        {t('confirmation.confirm')}
+                        {confirmLabel ?? t('confirmation.confirm')}
                     </button>
+                    {showAltConfirm && (
+                        <button
+                            onClick={handleAltConfirmClick}
+                            className="alt-confirm-button"
+                        >
+                            {altConfirmLabel}
+                        </button>
+                    )}
                 </div >
             </div>
         </div>

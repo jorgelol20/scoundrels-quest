@@ -14,6 +14,7 @@ return [
 
     // Deletions
     'carta_deleted' => 'Card deleted',
+    'boss_deleted' => 'Boss deleted',
     'habilidad_deleted' => 'Skill deleted',
     'modificador_deleted' => 'Modifier deleted',
     'personaje_deleted' => 'Character deleted',

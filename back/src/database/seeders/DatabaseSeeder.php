@@ -13,6 +13,7 @@ use Database\Seeders\Usuarios;
 use Database\Seeders\Partidas;
 use Database\Seeders\Logros;
 use Database\Seeders\Minibosses;
+use Database\Seeders\Bosses;
 
 class DatabaseSeeder extends Seeder
 {
@@ -35,6 +36,7 @@ class DatabaseSeeder extends Seeder
         $this->call(Partidas::class);
         $this->call(Logros::class);
         $this->call(Minibosses::class);
+        $this->call(Bosses::class);
        
     }
 }

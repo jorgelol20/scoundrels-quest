@@ -165,4 +165,22 @@ describe('lifesteal', () => {
             antiheal: false, isVampire: false, enemyValor: 4, finalUserDmg: 9, maxHealthSteal: 10,
         })).toBe(0);
     });
+
+    it('carrotCraze bloquea el robo que no es del Vampiro (spec 005 RF05)', () => {
+        expect(calcWeaponLifesteal({
+            antiheal: false, healthSteal: true, isVampire: false, carrotCraze: true,
+            enemyValor: 5, weaponDmg: 8, userExtraDmg: 0, maxHealthSteal: 10,
+        })).toBe(0);
+    });
+
+    it('carrotCraze mantiene el robo del Vampiro con arma y desarmado (RF06)', () => {
+        expect(calcWeaponLifesteal({
+            antiheal: false, healthSteal: true, isVampire: true, carrotCraze: true,
+            enemyValor: 5, weaponDmg: 8, userExtraDmg: 0, maxHealthSteal: 10,
+        })).toBe(3);
+        expect(calcBarehandLifesteal({
+            antiheal: false, isVampire: true, carrotCraze: true,
+            enemyValor: 4, finalUserDmg: 9, maxHealthSteal: 10,
+        })).toBe(5);
+    });
 });

@@ -1,0 +1,25 @@
+# Tasks — Reparto adaptativo, tutorial en partida y ajustes superpuestos (006)
+
+- [x] T1 — Pura: reglas de reparto adaptativo. Archivo: `front/src/game/deal.js`; símbolos: `isLowHealth`, `effectiveWeaponValue`, `planRoomDraw`, `clusterEnemiesForStrongWeapon`. Leer spec: RF01–RF05. Aceptación: curación a ≤25 %, arma tras 5 enemigos, agrupación con arma ≥8 y vida alta, prioridad curación>arma, sin duplicar/perder cartas. Test: `front/src/game/__tests__/deal.test.js`; `pnpm test`.
+  - Nota T1: `deal.js` + 23 tests (curación, arma, prioridad, integridad, agrupación y parámetros). `pnpm test` verde.
+- [x] T2 — Pura: selector de avisos. Archivo: `front/src/game/tips.js`; símbolo: `pickGameTip`. Leer spec: RF06/RF07. Aceptación: prioridad estable, respeta `seen`, no repite avisos. Test: `front/src/game/__tests__/tips.test.js`; `pnpm test`.
+  - Nota T2: `tips.js` con `GAME_TIP_ORDER` y 11 tests; prioriza jefe/miniboss/modificador/tienda y luego coach marks.
+- [x] T3 — Estado: tutorial reactivable. Archivo: `front/src/context/SettingsProvider.jsx`; símbolos: `tipsEnabled`, `seenTips`, `changeTipsEnabled`, `markTipSeen`, `isTipSeen`, `resetTips`. Leer spec: RF08/RF10. Aceptación: persiste en `localStorage` y se expone por contexto. Test: `pnpm test`.
+  - Nota T3: claves `sq_tips_enabled` / `sq_tips_seen`; `resetTips` borra marcas y reactiva los avisos.
+- [x] T4 — Adaptador: reparto en partida. Archivo: `front/src/components/pages/GamePage.jsx`; símbolos: `fillRoom`, `startNewRound` (NO reescribir). Leer spec: RF01–RF05. Aceptación: `fillRoom` usa el plan y actualiza la racha; la ronda agrupa enemigos con arma fuerte. Test: `pnpm test`.
+  - Nota T4: `enemyStreakRef` en `fillRoom`; `clusterEnemiesForStrongWeapon` tras el barajado de ronda; racha a 0 al cambiar de ronda.
+- [x] T5 — Vista: avisos en partida. Archivos: `GamePage.jsx` (estado `activeTip` y `useEffect`), `front/src/components/game-components/GameTips.jsx` (nuevo) + CSS. Leer spec: RF06/RF07. Aceptación: aviso no bloqueante, una vez por hito y desactivable. Test: `pnpm test`.
+  - Nota T5: un aviso por cambio de mano/encuentro (`tipContextRef`), cierre manual y test `GameTips.test.jsx`.
+- [x] T6 — Vista: panel de ajustes reutilizable. Archivos: `front/src/components/settings/SettingsPanel.jsx` (nuevo), `front/src/components/pages/SettingsPage.jsx` (usar el panel). Leer spec: RF08. Aceptación: mismos controles + tutorial; sin duplicar lógica. Test: `pnpm test`.
+  - Nota T6: `SettingsPanel` reutilizado por página y modal; añadido bloque Tutorial (interruptor + reinicio).
+- [x] T7 — Vista: modal de ajustes en partida. Archivos: `front/src/components/settings/GameSettingsModal.jsx` (nuevo) + CSS, `GamePage.jsx` (render y evento). Leer spec: RF09. Aceptación: abre sin desmontar la partida; Escape/click fuera cierra. Test: `pnpm test`.
+  - Nota T7: `<dialog>` nativo con `showModal()` (foco/capa superior/Esc y retorno de foco), `closedby="any"` con fallback de light-dismiss para Safari; sin navegación ni derrota.
+- [x] T8 — Vista: tuerca en el footer. Archivos: `front/src/components/structure/Footer.jsx` + `Footer.css`. Leer spec: RF09. Aceptación: en `/jugar` emite `abrirAjustesPartida`; fuera navega a `/ajustes`. Test: `pnpm test`.
+  - Nota T8: botón con SVG y `aria-label`; evento `abrirAjustesPartida` escuchado por `GamePage`.
+- [x] T9 — i18n: claves es/en. Archivos: `front/src/locales/{es,en}/{game,settings,nav}.json`. Leer spec: RNF. Aceptación: paridad y `keys-used` en verde. Test: `pnpm test`.
+  - Nota T9: `game:tips.*`, `settings:{title,close,tutorial,tipsEnabled,resetTutorial}` y `nav:footer.settings`; paridad verificada por la suite.
+- [ ] T10 — TAREA-PARA-USUARIO: reflejar RF01–RF04 en `docs/spec/02-cartas.md` (el implementer NO edita `docs/spec/`). Aceptación: texto de reparto adaptativo añadido por el usuario. Test: n/a.
+  - Texto propuesto para pegar:
+    `### Reparto adaptativo (spec 006)` — El reparto conserva el azar del barajado, pero aplica garantías: (1) si la vida es ≤25 % de la máxima y la mano no tiene una curación válida (Corazón distinto de 11 y 14), se sube la curación más cercana de las próximas 8 cartas; no se aplica con `anticura` ni `sed_zanahorias`; (2) con arma de valor efectivo ≥8 y vida >25 %, los enemigos de las próximas 8 cartas se agrupan al principio del reparto; (3) tras 5 enemigos seguidos sin arma equipada ni en la mano, se sube el arma más cercana de las próximas 8 cartas (si no quedan armas, no hay garantía); (4) la curación manda sobre el arma y nunca se fuerzan las dos en la misma mano; (5) las garantías solo intercambian posiciones, sin duplicar ni perder cartas.
+- [x] T11 — Verificación final: `pnpm test`, `node scripts/check-rules.mjs --base=<ref>` y `MEMORY.md`. Aceptación: verde y sin ERROR nuevo.
+  - Nota T11: `pnpm test` verde 57 ficheros/618 tests. `check-rules` (con `C:\Program Files\Git\cmd` en PATH, ver ERR03) devuelve los 3 ERROR preexistentes de specs anteriores (GamePage `Math.random` x2 y `adminMatch` sin test) y avisos de ficheros protegidos ya modificados; 006 no añade ninguno.

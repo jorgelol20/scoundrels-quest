@@ -1,6 +1,47 @@
 {
   "exitTitle": "Warning",
   "exitMessage": "If you leave, the match will count as a defeat.",
+  "exitAdminChoiceMessage": "You used admin mode: choose how to save on exit.",
+  "exitSaveVictory": "Save as victory",
+  "exitSaveDefeat": "Save as defeat",
+  "tips": {
+    "label": "Tip",
+    "dismiss": "Got it",
+    "hand": "Choose 3 of the 4 cards. The one you leave stays for the next hand.",
+    "weapon": "Drag a Diamond to the equipment zone to attack without taking damage.",
+    "enemy": "Attack with your weapon if its value is high enough; otherwise you take damage.",
+    "heal": "Hearts heal you. Use them before your health runs out.",
+    "flee": "You can flee once per hand: the cards return to the deck.",
+    "ability": "Your ability is used once per round. Press ABILITY when you need it.",
+    "shop": "In the shop you can buy weapons and healing with the round's gold.",
+    "miniboss": "A miniboss has appeared. It has its own rules: read its effect.",
+    "boss": "The boss counterattacks every hand. Attack enemies with your weapon to damage it.",
+    "modifier": "Choose a modifier: it changes the rules of this match.",
+    "guidedEquip5": "Drag (or tap) the 5 of Diamonds to equip it.",
+    "guidedAttack3": "Attack the 3 of Spades with your weapon.",
+    "guidedFree1": "Good. Choose one more card to finish the hand.",
+    "guidedEquip7": "Now switch to a better weapon: drag (or tap) the 7 of Diamonds.",
+    "guidedAttack6": "Attack the 6 of Spades with your weapon.",
+    "guidedFree2": "You know the basics now. Finish the hand however you like."
+  },
+  "boss": {
+    "title": "Boss",
+    "hp": "{{current}} / {{max}}",
+    "hpLabel": "Boss health",
+    "spriteAlt": "Boss",
+    "names": {
+      "rey_lich": "Lich King",
+      "dracula": "Dracula",
+      "zombie_putrefacto": "Putrid Zombie",
+      "rey_conejo_asesino": "Mad Rabbit King"
+    },
+    "effects": {
+      "rey_lich": "Death Plague: every 5 hands you lose 2 max health; fleeing delays recovery by one extra hand.",
+      "dracula": "Vampirism: with a weapon below 7 it steals up to 3 health; every 5 hands it defeats a random enemy and heals its value.",
+      "zombie_putrefacto": "Corrosion: every 5 hands it applies 1 poison to you; your healing is worth 2 less.",
+      "rey_conejo_asesino": "Carrot Craze: healing, ability restoration and damage reduction are disabled except healing cards; the Vampire keeps its life steal."
+    }
+  },
   "hud": {
     "streak": "Streak {{a}}/{{b}}",
     "round": "ROUND {{current}}/{{total}}",
@@ -208,6 +249,15 @@
     "crit": "Critical hit! Multiplier of {{multiplier}}",
     "guardianAngel": "Your guardian angel has saved your life.",
     "combatDamage": "{{valor}} of {{palo}} dealt {{dmg}} damage to you.",
+    "bossCounterattack": "The boss counterattacks and deals {{damage}} damage to you.",
+    "bossVictory": "You have defeated the boss! The run ends in victory.",
+    "bossDefeat": "The boss has defeated you.",
+    "bossLichPlague": "The Death Plague drains {{amount}} of your max health.",
+    "bossLichFlee": "The Death Plague delays your recovery by {{amount}} extra hand.",
+    "bossDraculaSteal": "Dracula steals {{amount}} health from you.",
+    "bossDraculaFeast": "Dracula devours an enemy and heals {{amount}} health.",
+    "bossZombiePoison": "Corrosion poisons you ({{amount}}).",
+    "bossZombieHeal": "Corrosion reduces your healing by {{amount}}.",
     "forgeFail": "The iron has been ruined: no weapon was forged.",
     "forged": "You forged a new weapon with value {{valor}}.",
     "facedMiniboss": "You faced {{valor}}!",
@@ -229,10 +279,63 @@
     "spiderWeb": "A web wraps around you: you won't be able to flee for 3 turns.",
     "spiderPartsLeft": "Giant Spider parts remaining: {{left}}.",
     "spiderDefeated": "You defeated the giant Spider!",
-    "fairyKingDefeated": "You defeated the Fairy King!"
+    "fairyKingDefeated": "You defeated the Fairy King!",
+    "adminGoldSet": "Admin mode: gold set to {{amount}}.",
+    "guidedBlocked": "Complete the tutorial step first."
   },
   "tooltip": {
     "turns": "Turns: {{count}}",
     "value": "Value: {{value}}"
+  },
+  "admin": {
+    "title": "Admin mode (dev)",
+    "close": "Close",
+    "badge": "Manipulated match (dev)",
+    "round": {
+      "title": "Round",
+      "label": "Round:",
+      "apply": "Set round"
+    },
+    "spawn": {
+      "title": "Spawn card",
+      "cardLabel": "Card:",
+      "destinationLabel": "Destination:",
+      "hand": "Current hand",
+      "deck": "Deck",
+      "apply": "Spawn",
+      "empty": "No cards"
+    },
+    "modifier": {
+      "title": "Modifier",
+      "label": "Modifier:",
+      "apply": "Apply",
+      "empty": "No modifiers"
+    },
+    "character": {
+      "title": "Character",
+      "label": "Character:",
+      "apply": "Change",
+      "empty": "No characters"
+    },
+    "boss": {
+      "title": "Boss",
+      "label": "Boss:",
+      "apply": "Start encounter",
+      "empty": "No boss catalog"
+    },
+    "noDamage": {
+      "title": "Damage",
+      "enable": "Disable damage",
+      "disable": "Re-enable damage"
+    },
+    "shop": {
+      "title": "Shop",
+      "apply": "Open shop"
+    },
+    "gold": {
+      "title": "Gold",
+      "label": "Gold:",
+      "apply": "Set gold"
+    }
   }
 }
